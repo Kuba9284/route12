@@ -183,8 +183,6 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
       controls.applyToModel({ brakeLit: braking, reversing: pt.trans.selector === 'R' && pt.engine.ignition });
       const ls = controls.model.lights.state;
       clock.tick(dt); weather.update(dt, clock.hours); skyT += dt; if (skyT > 0.1) { skyT = 0; applyTime(); }
-      precip.update(dt, game.renderer.camera, { rain: weather.rain, snow: weather.snow, wind: weather.wind, light: Math.max(env.lighting.day, 0.25) });
-      fx.update(dt, { rain: weather.rain, snow: weather.snow, speed: Math.abs(vehicle.speed), visible: cam.mode === 'cockpit', wiperActive: controls._wiperPhase > 0 });
       detailLOD.update(renderer.camera.position, cam.mode === 'cockpit');
       if (touch) {
         const ls0 = controls.model.lights.state;
@@ -210,6 +208,10 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
       driver.locked = cam.mode === 'free'; // WASD flies the free camera instead of driving
       cam.update(pos, quat, vehicle.speed, dt, freeIn);
       renderer.camera.updateMatrixWorld(true);
+      // Rain particles and windscreen drops follow the camera, so they must use THIS frame's camera pose (updating them before the
+      // camera moved made them lag one frame and jitter back and forth whenever the frame time varied).
+      precip.update(dt, game.renderer.camera, { rain: weather.rain, snow: weather.snow, wind: weather.wind, light: Math.max(env.lighting.day, 0.25) });
+      fx.update(dt, { rain: weather.rain, snow: weather.snow, speed: Math.abs(vehicle.speed), visible: cam.mode === 'cockpit', wiperActive: controls._wiperPhase > 0 });
       interaction.update();
       map.update(dt, { x: pos.x, z: pos.z, heading: vehicle.state.yaw, kmh: vehicle.state.kmh });
       navT += dt;
@@ -220,5 +222,5 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
     },
   });
 
-  return { shadowStats, detailLOD, env, town, model, cockpit, interaction, pause, clock, weather, precip, fx, map, pt, vehicle, controls, driver, cam, refuel, tryGear, CAMERA_MODES };
+  return { busAudio, shadowStats, detailLOD, env, town, model, cockpit, interaction, pause, clock, weather, precip, fx, map, pt, vehicle, controls, driver, cam, refuel, tryGear, CAMERA_MODES };
 }

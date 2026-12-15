@@ -1,4 +1,4 @@
-import { wheelDegrees, steerFromDegrees, wheelReturn, pedalFromY, touchUnit, MAX_WHEEL_DEG } from './touchMath.js';
+import { wheelStep, steerFromDegrees, wheelReturn, pedalFromY, touchUnit, MAX_WHEEL_DEG } from './touchMath.js';
 import './touch.css';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -22,7 +22,7 @@ export class TouchControls {
     this.el = el('div', 'tc-root'); root.appendChild(this.el);
     this.buttons = new Map();
     this._build();
-    this.rotate = el('div', 'tc-rotate'); this.rotate.innerHTML = '<div><b>Rotate your phone</b><br>BUS SIM is played in landscape.</div>'; root.appendChild(this.rotate);
+    this.rotate = el('div', 'tc-rotate'); this.rotate.innerHTML = '<div><b>Rotate your phone</b><br>Route 12 is played in landscape.</div>'; root.appendChild(this.rotate);
     this._layout = () => this.layout(); this._layout(); window.addEventListener('resize', this._layout); window.addEventListener('orientationchange', this._layout);
     for (const t of ['gesturestart', 'gesturechange']) document.addEventListener(t, (e) => e.preventDefault());
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -75,11 +75,12 @@ export class TouchControls {
     wheel.addEventListener('pointerdown', (e) => {
       e.preventDefault(); e.stopPropagation(); if (drag) return; wheel.setPointerCapture?.(e.pointerId);
       const b = wheel.getBoundingClientRect(); drag = { id: e.pointerId, cx: b.left + b.width / 2, cy: b.top + b.height / 2 };
-      drag.a0 = Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx); drag.start = this.wheelDeg; this.holding = true;
+      drag.a = Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx); this.holding = true;
     });
     wheel.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.id) return;
-      this.wheelDeg = wheelDegrees(drag.start, drag.a0, Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx)); this._applyWheel();
+      const a = Math.atan2(e.clientY - drag.cy, e.clientX - drag.cx);
+      this.wheelDeg = wheelStep(this.wheelDeg, drag.a, a); drag.a = a; this._applyWheel(); // incremental: no wrap at half a turn
     });
     const end = (e) => { if (drag && e.pointerId === drag.id) { drag = null; this.holding = false; } };
     wheel.addEventListener('pointerup', end); wheel.addEventListener('pointercancel', end); wheel.addEventListener('lostpointercapture', end);

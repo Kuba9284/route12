@@ -58,7 +58,7 @@ export class MenuUI {
     const m = this.model; this.el.replaceChildren(); this.cards = {};
     this.el.classList.toggle('compact', m.page !== 'main');
     this.el.appendChild(el('div', 'menu-vignette'));
-    const title = el('div', 'title-block'); const h = el('h1'); h.append('BUS', Object.assign(el('span', null, ' SIM'))); title.append(h, el('p', null, 'City bus driving simulator')); this.el.appendChild(title);
+    const title = el('div', 'title-block'); const h = el('h1'); const logo = el('img', 'title-logo'); logo.alt = ''; logo.src = new URL('icon.svg', document.baseURI).href; h.append(logo, 'ROUTE', el('span', null, '12')); title.append(h, el('p', null, 'City bus driving simulator')); this.el.appendChild(title);
     if (m.page === 'main') this.renderMain();
     else if (m.page === 'vehicle') this.renderVehicle();
     else if (m.page === 'settings') this.renderSettings();

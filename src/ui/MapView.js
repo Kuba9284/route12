@@ -18,21 +18,44 @@ export class MapView {
     this.fullCanvas = document.createElement('canvas'); css(this.fullCanvas, { width: '100%', height: '100%', display: 'block', cursor: 'crosshair' });
     this.fullInfo = document.createElement('div');
     css(this.fullInfo, { position: 'absolute', left: '12px', top: '10px', font: '600 13px system-ui,sans-serif', color: '#cfe3ea', background: 'rgba(11,19,23,0.85)', padding: '6px 10px', borderRadius: '4px', pointerEvents: 'none', lineHeight: 1.5 });
-    this.full.append(this.fullCanvas, this.fullInfo); root.append(this.full);
+    // Close / clear buttons so the map works on a phone (no M key, no right-click)
+    const btnCss = { position: 'absolute', top: '10px', minWidth: '44px', height: '44px', padding: '0 14px', font: '700 15px system-ui,sans-serif', color: '#e8f2f6', background: 'rgba(24,36,42,0.92)', border: '1px solid #3b4d56', borderRadius: '8px', cursor: 'pointer', touchAction: 'manipulation' };
+    this.closeBtn = document.createElement('button'); this.closeBtn.type = 'button'; this.closeBtn.textContent = '\u2715'; this.closeBtn.setAttribute('aria-label', 'Close map');
+    css(this.closeBtn, { ...btnCss, right: '10px', fontSize: '20px' });
+    this.clearBtn = document.createElement('button'); this.clearBtn.type = 'button'; this.clearBtn.textContent = 'Clear destination';
+    css(this.clearBtn, { ...btnCss, right: '64px' });
+    const stop = (e) => e.stopPropagation(); // keep taps on the buttons away from the map's own pointer handling
+    for (const b of [this.closeBtn, this.clearBtn]) for (const t of ['pointerdown', 'pointerup', 'pointermove']) b.addEventListener(t, stop);
+    this.closeBtn.addEventListener('click', () => this.toggleFull(false));
+    this.clearBtn.addEventListener('click', () => this.setWaypoint(null));
+    this.full.append(this.fullCanvas, this.fullInfo, this.clearBtn, this.closeBtn); root.append(this.full);
     this.fullOpen = false; this.fv = { cx: 0, cz: 0, scale: 0.75, rot: 0, w: 100, h: 100 }; this._drag = null; this._moved = 0;
     const c = this.fullCanvas;
-    c.addEventListener('pointerdown', (e) => { this._drag = { x: e.clientX, y: e.clientY }; this._moved = 0; c.setPointerCapture(e.pointerId); });
+    c.style.touchAction = 'none';
+    this._ptrs = new Map(); this._pinch = 0;
+    const dist = () => { const [a, b] = [...this._ptrs.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    c.addEventListener('pointerdown', (e) => {
+      this._ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); c.setPointerCapture(e.pointerId);
+      if (this._ptrs.size === 1) { this._drag = { x: e.clientX, y: e.clientY }; this._moved = 0; } else { this._drag = null; this._moved = 99; this._pinch = dist(); }
+    });
     c.addEventListener('pointermove', (e) => {
       this._mouse = this._local(e);
+      if (!this._ptrs.has(e.pointerId)) return;
+      this._ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this._ptrs.size >= 2) { const d = dist(); if (this._pinch > 0 && d > 0) this.fv.scale = Math.min(4, Math.max(0.2, this.fv.scale * (d / this._pinch))); this._pinch = d; return; } // pinch to zoom
       if (!this._drag) return;
       const dx = e.clientX - this._drag.x, dy = e.clientY - this._drag.y; this._moved += Math.abs(dx) + Math.abs(dy);
       this._drag = { x: e.clientX, y: e.clientY };
       this.fv.cx += dx / this.fv.scale; this.fv.cz += dy / this.fv.scale; // left on screen = +X: dragging right moves the view toward +X
     });
-    c.addEventListener('pointerup', (e) => {
-      if (this._drag && this._moved < 5 && e.button === 0) { const p = this._local(e); this.setWaypoint(screenToWorld(this._viewFor(), p.x, p.y)); }
-      this._drag = null;
-    });
+    const up = (e) => {
+      const wasOne = this._ptrs.size === 1 && this._ptrs.has(e.pointerId);
+      this._ptrs.delete(e.pointerId);
+      if (wasOne && this._drag && this._moved < 8 && e.type === 'pointerup' && (e.button === 0 || e.pointerType === 'touch')) { const p = this._local(e); this.setWaypoint(screenToWorld(this._viewFor(), p.x, p.y)); }
+      if (this._ptrs.size === 0) this._drag = null; else if (this._ptrs.size === 1) { const [r] = this._ptrs.values(); this._drag = { x: r.x, y: r.y }; this._moved = 99; }
+      this._pinch = 0;
+    };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     c.addEventListener('contextmenu', (e) => { e.preventDefault(); this.setWaypoint(null); });
     c.addEventListener('wheel', (e) => { e.preventDefault(); this.fv.scale = Math.min(4, Math.max(0.2, this.fv.scale * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
   }
@@ -69,7 +92,7 @@ export class MapView {
       const v = this._viewFor(); drawMap(this.fullCanvas.getContext('2d'), v, this.data, { ...state, waypoint: this.waypoint, labels: true, scaleBar: true });
       const wi = this.waypointInfo();
       const m = this._mouse ? screenToWorld(v, this._mouse.x, this._mouse.y) : null;
-      this.fullInfo.innerHTML = `MAP — drag: pan · wheel: zoom · click: set destination · right-click: clear · M / Esc: close<br>` +
+      this.fullInfo.innerHTML = `MAP — drag: pan · wheel / pinch: zoom · tap: set destination · M / Esc / ✕: close<br>` +
         `Bus E ${(-state.x).toFixed(0)} · N ${state.z.toFixed(0)} m · heading ${Math.round(compassDeg(state.heading))}° · ${Math.round(state.kmh)} km/h` +
         (wi ? `<br>Destination ${wi.dist < 1000 ? `${Math.round(wi.dist)} m` : `${(wi.dist / 1000).toFixed(2)} km`} (${wi.rel >= 0 ? 'right' : 'left'} ${Math.abs(Math.round(wi.rel * 57.3))}°)` : '<br>No destination set') +
         (m ? `<br>Cursor E ${(-m.x).toFixed(0)} · N ${m.z.toFixed(0)}` : '');

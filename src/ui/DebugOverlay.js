@@ -12,7 +12,7 @@ export class DebugOverlay {
     const g = this.game;
     const info = g.renderer.info.render;
     this.el.textContent =
-      `BUS SIM  M1 scaffold\n` +
+      `ROUTE 12  beta 0.1\n` +
       `render  ${g.stats.fps.toFixed(0)} fps  (${g.stats.frameMs.toFixed(1)} ms)\n` +
       `physics ${(1 / g.loop.step).toFixed(0)} Hz fixed  steps/frame ${g.stats.stepsLastFrame}\n` +
       `sim t   ${g.loop.simTime.toFixed(2)} s   alpha ${g.loop.alpha.toFixed(2)}\n` +

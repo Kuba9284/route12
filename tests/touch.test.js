@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { angleDelta, wheelDegrees, steerFromDegrees, wheelReturn, pedalFromY, touchUnit, MAX_WHEEL_DEG } from '../src/input/touchMath.js';
+import { angleDelta, wheelStep, steerFromDegrees, wheelReturn, pedalFromY, touchUnit, MAX_WHEEL_DEG } from '../src/input/touchMath.js';
 import { detectTouch, isPhoneSized, resolveTouchControls, applyMobileDefaults, MOBILE_PRESET } from '../src/core/Device.js';
 import { Settings } from '../src/settings/Settings.js';
 import { DriverInput } from '../src/input/DriverInput.js';
@@ -9,9 +9,9 @@ const mem = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? nu
 
 test('wheel drag: angle difference wraps, clamps and maps to steering with a dead zone', () => {
   assert.ok(Math.abs(angleDelta(3.0, -3.0) - (2 * Math.PI - 6.0)) < 1e-9);
-  assert.equal(Math.round(wheelDegrees(0, 0, Math.PI / 4)), 45);
-  assert.equal(wheelDegrees(100, 0, Math.PI), MAX_WHEEL_DEG);
-  assert.equal(wheelDegrees(-100, 0, -Math.PI), -MAX_WHEEL_DEG);
+  assert.equal(Math.round(wheelStep(0, 0, Math.PI / 4)), 45);
+  assert.equal(wheelStep(MAX_WHEEL_DEG - 5, 0, 1), MAX_WHEEL_DEG, 'stops at full lock');
+  assert.equal(wheelStep(-MAX_WHEEL_DEG + 5, 0, -1), -MAX_WHEEL_DEG);
   assert.equal(steerFromDegrees(0), 0); assert.equal(steerFromDegrees(2), 0);
   assert.equal(steerFromDegrees(MAX_WHEEL_DEG), 1); assert.equal(steerFromDegrees(-MAX_WHEEL_DEG), -1);
   assert.ok(steerFromDegrees(MAX_WHEEL_DEG / 2) > 0.45 && steerFromDegrees(MAX_WHEEL_DEG / 2) < 0.52);
@@ -55,4 +55,12 @@ test('analog touch input adds to the keyboard and is clamped', () => {
 });
 test('touch settings exist with safe defaults', () => {
   const s = new Settings(mem()); assert.equal(s.get('gameplay.touchControls'), 'auto'); assert.equal(s.get('gameplay.touchSize'), 1); assert.equal(s.get('meta.mobileTuned'), false);
+});
+
+test('a drag of more than half a turn keeps turning the wheel instead of wrapping back to straight', () => {
+  // finger circles the wheel centre in 10 degree steps for 1.2 turns
+  let deg = 0, a = 0, prevDeg = 0;
+  for (let i = 1; i <= 43; i++) { const na = (i * 10 * Math.PI) / 180; deg = wheelStep(deg, a, Math.atan2(Math.sin(na), Math.cos(na))); a = Math.atan2(Math.sin(na), Math.cos(na)); assert.ok(deg >= prevDeg, `step ${i}: ${deg} < ${prevDeg}`); prevDeg = deg; }
+  assert.ok(deg > 400, `after 430 degrees of finger travel the wheel shows ${deg}`);
+  assert.ok(steerFromDegrees(deg) > 0.9);
 });

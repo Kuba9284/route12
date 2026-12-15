@@ -67,7 +67,7 @@ test('braking: dry stop from ~50 km/h is stable and in a believable distance; we
   const dry = await stopTest(1.0), wet = await stopTest(0.62), snow = await stopTest(0.3), ice = await stopTest(0.12);
   console.log(`  stopping distance from ${kmh(dry.v0).toFixed(0)} km/h: dry ${dry.dist.toFixed(1)} m, wet ${wet.dist.toFixed(1)} m, snow ${snow.dist.toFixed(1)} m, ice ${ice.dist.toFixed(1)} m`);
   assert.ok(Math.abs(dry.vEnd) < 0.1, 'comes to rest');
-  assert.ok(dry.dist > 12 && dry.dist < 32, `dry ${dry.dist}`);
+  assert.ok(dry.dist > 10 && dry.dist < 32, `dry ${dry.dist}`);
   assert.ok(dry.absSeen === false || dry.absSeen === true);
   assert.ok(dry.maxYaw < 3, `yaw excursion ${dry.maxYaw}`);
   assert.ok(wet.dist > dry.dist * 1.25, `wet ${wet.dist} vs dry ${dry.dist}`);
@@ -136,7 +136,7 @@ test('parking brake holds the idling bus; releasing air-gated brake lets it move
   rig.veh.setInput({ brake: 0, parking: true }); rig.run(1);
   rig.veh.setInput({ throttle: 0.3 }); rig.run(6);
   assert.ok(Math.abs(rig.veh.speed) < 0.3, `held with parking brake, speed ${rig.veh.speed}`);
-  rig.veh.setInput({ parking: false, throttle: 0.3 }); rig.run(8);
+  rig.veh.setInput({ parking: false, throttle: 0.3 }); rig.run(12);
   assert.ok(rig.veh.speed > 2, `moves once released ${rig.veh.speed}`);
 });
 

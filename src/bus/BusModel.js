@@ -180,6 +180,14 @@ export function createBusModel() {
   const dest = box(body, M.destSign, 1.5, 0.16, 0.03, 0, 2.74, 5.995, { cast: false });
   box(body, M.plasticBlack, 1.56, 0.20, 0.025, 0, 2.74, 5.985, { cast: false });
   dest.renderOrder = 3;
+  if (typeof document !== 'undefined') { // lit LED text: the route number and destination
+    const c = document.createElement('canvas'); c.width = 512; c.height = 56; const g = c.getContext('2d');
+    g.fillStyle = '#000'; g.fillRect(0, 0, 512, 56); g.textBaseline = 'middle';
+    g.fillStyle = '#ffffff'; g.font = '700 46px "DejaVu Sans Mono", Menlo, Consolas, monospace'; g.fillText('12', 16, 30);
+    g.font = '700 30px "DejaVu Sans Mono", Menlo, Consolas, monospace'; g.fillText('CITY CENTRE', 112, 31);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    M.destSign.emissiveMap = tex; M.destSign.emissive.set(0xffa31a); M.destSign.needsUpdate = true;
+  }
 
   // Front lighting units + indicators
   const front = { head: [], drl: [], ind: [], pos: [] };
@@ -235,22 +243,31 @@ export function createBusModel() {
   box(body, M.plasticBlack, 0.015, 1.0, 1.4, HALF_W - 0.01, 1.78, -4.2, { cast: false });
 
   // ---- Mirrors -----------------------------------------------------------
+  // A real bus mirror: a housing whose glass faces rearward and a little inward (toward the driver), carried on two arms
+  // that join the FRONT of the housing, so no arm ever crosses the glass.
   const mirrors = {};
+  const rod = (parent, mat, r, a, b) => { // cylinder between two points (parent space)
+    const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat); m.castShadow = false;
+    m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); parent.add(m); return m;
+  };
   for (const [id, sx] of [['left', 1], ['right', -1]]) {
     const g = new THREE.Group();
     g.position.set(sx * (HALF_W - 0.05), 2.12, 5.78);
     body.add(g);
-    cyl(g, M.plasticBlack, 0.018, 0.018, 0.34, sx * 0.14, 0, 0.0, 'x', 8);
-    cyl(g, M.plasticBlack, 0.014, 0.014, 0.34, sx * 0.12, -0.22, 0.0, 'x', 8).rotation.set(0, 0, Math.PI / 2 + sx * 0.35);
+    const phi = sx * 0.45; // housing turned inward: glass normal = (-sin phi, 0, -cos phi)
     const head = new THREE.Group();
-    head.position.set(sx * 0.32, -0.10, 0.04);
+    head.position.set(sx * 0.46, -0.14, -0.10);
+    head.rotation.y = phi;
     g.add(head);
-    box(head, M.plasticBlack, 0.07, 0.52, 0.22, 0, 0, 0, { radius: 0.025 });
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.48), M.mirrorGlass);
-    glass.rotation.y = -Math.PI / 2 * sx * -1 + (sx > 0 ? 0 : 0);
-    glass.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
-    glass.position.set(-sx * 0.036, 0, 0);
+    box(head, M.plasticBlack, 0.24, 0.52, 0.09, 0, 0, 0, { radius: 0.03 });
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.205, 0.46), M.mirrorGlass);
+    glass.rotation.y = Math.PI; glass.position.set(0, 0, -0.0455);
     head.add(glass);
+    // arm attachment points on the front face of the housing, in g-space
+    const front = (y) => new THREE.Vector3(0, y, 0.05).applyEuler(head.rotation).add(head.position);
+    rod(g, M.plasticBlack, 0.017, new THREE.Vector3(0, 0.10, 0.02), front(0.14));
+    rod(g, M.plasticBlack, 0.013, new THREE.Vector3(0, -0.40, 0.02), front(-0.17));
     mirrors[id] = { group: head, glass };
   }
 

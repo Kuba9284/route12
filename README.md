@@ -1,7 +1,11 @@
-# BUS SIM
+<p align="center"><img src="public/icon.svg" width="120" alt="Route 12 icon" /></p>
 
-High-fidelity browser bus driving simulator (Three.js, Rapier.js, Web Audio).
-**Status: Milestone 1 / 5% — engine foundation only. There is no bus, city or menu yet.**
+# Route 12
+
+A city bus driving simulator that runs in the browser (Three.js, Rapier.js, Web Audio). Play it: <https://kuba9284.github.io/route12/>
+
+**Status: beta 0.1.** Drivable low-floor city bus with a working cockpit, three diesel engines (heavy flywheel), automatic or manual gearbox,
+pneumatics, weather, procedural audio and a phone mode. AI traffic and pedestrians are not in yet.
 
 ## Requirements
 - Node.js 18+ and npm
@@ -22,6 +26,12 @@ Opening the page shows the main menu over a 3D showroom view of the bus. **Drive
 and automatic or manual transmission, then **Start driving**. The choice is remembered in the saved settings. Keys: arrows,
 `T` toggles transmission, `Enter` starts, `Esc` goes back. **Controls** lists the keys. **Settings** opens the settings screen (see below).
 Starting a drive reloads the page with `?scene=drive&engine=…&trans=…` (a simple, leak-free way to switch scenes; a quit-to-menu entry will do the same).
+
+## Engine and sound
+The engine has a heavy flywheel: in neutral it takes about 1.5 s to rev from idle to 2000 rpm and several seconds to fall back, and the revs
+sink gradually through a gear change instead of dropping at once. The engine sound is synthesised per cylinder (combustion pulses with a slightly
+different strength per cylinder, block/exhaust resonances, diesel knock, intake noise) in an AudioWorklet (`src/audio/EngineSynth.js`);
+browsers without worklets fall back to a simpler oscillator voice.
 
 ## Current controls
 | Key | Action |

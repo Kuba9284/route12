@@ -22,9 +22,11 @@ export function buildSettingsPanel(settings, onBack, cls = 'keys settings', star
   const plate = el('div', `plate ${cls}`); plate.appendChild(el('h2', 'panel-title', 'Settings'));
   const tabs = el('div', 'tabs'), body = el('div', 'srows'); plate.append(tabs, body);
   let tab = startTab;
-  const draw = () => {
+  // Redrawing the rows after a click must not throw the scroll position away: remember it and put it back (a tab change starts at the top).
+  const draw = (keepScroll = true) => {
+    const sy = keepScroll ? [body.scrollTop, plate.scrollTop] : [0, 0];
     tabs.replaceChildren(); body.replaceChildren();
-    for (const g of SETTING_GROUPS) { const t = el('button', `tab${g.id === tab ? ' on' : ''}`, g.label); t.dataset.tab = g.id; t.onclick = () => { tab = g.id; draw(); }; tabs.appendChild(t); }
+    for (const g of SETTING_GROUPS) { const t = el('button', `tab${g.id === tab ? ' on' : ''}`, g.label); t.dataset.tab = g.id; t.onclick = () => { tab = g.id; draw(false); }; tabs.appendChild(t); }
     const group = SETTING_GROUPS.find((g) => g.id === tab);
     for (const row of group.rows) {
       const r = el('div', 'srow'); r.dataset.path = row.path;
@@ -46,6 +48,7 @@ export function buildSettingsPanel(settings, onBack, cls = 'keys settings', star
       }
       r.append(lab, ctl); body.appendChild(r);
     }
+    body.scrollTop = sy[0]; plate.scrollTop = sy[1];
   };
   draw();
   const foot = el('div', 'back-row sfoot');

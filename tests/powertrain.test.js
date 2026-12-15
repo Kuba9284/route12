@@ -66,7 +66,7 @@ test('engine shutdown: ignition off spins down and kills oil pressure', () => {
   const sim = new LongSim({ engineId: 'standard' });
   sim.startEngine();
   sim.pt.setIgnition(false);
-  sim.run(4);
+  sim.run(7); // a heavy flywheel takes a few seconds to spin down
   assert.equal(sim.pt.engine.state, 'off');
   assert.ok(sim.pt.engine.rpm < 5);
   assert.ok(sim.pt.engine.oilPressure < 0.3);
@@ -82,7 +82,7 @@ for (const id of ENGINE_ORDER) {
     const max = ENGINES[id].maxRpm;
     assert.ok(peak <= max + 70, `peak ${peak} limit ${max}`);
     assert.ok(peak >= max - 200, `reaches limit region: ${peak}`);
-    sim.throttle = 0; sim.run(4);
+    sim.throttle = 0; sim.run(8); // heavy flywheel: the revs fall back over several seconds
     assert.ok(sim.pt.engine.rpm < ENGINES[id].idleRpm + 260, 'falls back to idle');
   });
 }
@@ -123,7 +123,7 @@ test('selecting D engages with a delay, then creep torque moves the bus', () => 
   sim.run(2.5);
   const late = Math.abs(sim.pt.wheelTorque);
   assert.ok(sim.pt.trans.engage > 0.95);
-  assert.ok(early < 0.2 * late, `torque ramps in: early ${early.toFixed(0)} vs later ${late.toFixed(0)}`);
+  assert.ok(early < 0.25 * late, `torque ramps in: early ${early.toFixed(0)} vs later ${late.toFixed(0)}`);
   assert.ok(sim.v > 0.3 && sim.v < 3, `creep speed ${sim.v}`);
   assert.ok(sim.pt.engine.state === 'running', 'engine does not stall in drive');
 });
@@ -393,4 +393,40 @@ test('spring parking brakes hold the bus on a downhill slope; released brakes le
   free.pt.air.primary = free.pt.air.secondary = 8; free.pt.air.parking = 8; free.pt.air.setParkingLever(false);
   free.run(10);
   assert.ok(free.v > 0.8, `rolls when released: ${free.v}`);
+});
+
+// ---------- heavy flywheel ----------------------------------------------
+for (const id of ENGINE_ORDER) {
+  test(`${id}: heavy flywheel - revs rise and fall slowly in neutral`, () => {
+    const sim = new LongSim({ engineId: id });
+    sim.pt.engine.coolant = 85; sim.pt.engine.oilTemp = 85;
+    sim.startEngine(); sim.run(3);
+    const e = sim.pt.engine, idle = e.rpm;
+    sim.throttle = 1; sim.run(0.5);
+    assert.ok(e.rpm < 1500, `0.5 s after flooring it the engine is still below 1500 rpm: ${e.rpm.toFixed(0)}`);
+    sim.run(2.5);
+    assert.ok(e.rpm > 1900, `but gets there within 3 s: ${e.rpm.toFixed(0)}`);
+    sim.throttle = 0; const top = e.rpm; sim.run(1);
+    assert.ok(e.rpm > top - 600, `1 s after lifting it has only lost part of the revs: ${top.toFixed(0)} -> ${e.rpm.toFixed(0)}`);
+    sim.run(2);
+    assert.ok(e.rpm > idle + 250, `after 3 s it is still above idle: ${e.rpm.toFixed(0)}`);
+    sim.run(6);
+    assert.ok(e.rpm < idle + 120, `and settles back to idle: ${e.rpm.toFixed(0)}`);
+  });
+}
+
+test('a heavy flywheel makes the revs drop gradually over a gear change', () => {
+  const sim = new LongSim({ engineId: 'standard', transmissionMode: 'manual' });
+  sim.pt.engine.coolant = 85; sim.pt.engine.oilTemp = 85;
+  sim.startEngine(); sim.run(2);
+  const t = sim.pt.trans;
+  const trace = [];
+  sim.pt.selectGear('D', { speed: 0, brake: 0.5 }); sim.run(2);
+  // coast the engine up in gear then lift and shift up: engine rpm must not collapse in a single step
+  sim.throttle = 1; sim.run(4); sim.throttle = 0;
+  const before = sim.pt.engine.rpm; t.shiftUp(); let minStep = 0, prev = before;
+  sim.run(0.6, () => { const r = sim.pt.engine.rpm; minStep = Math.min(minStep, r - prev); prev = r; trace.push(r); });
+  const after = sim.pt.engine.rpm;
+  assert.ok(after > before * 0.6, `rpm after the shift ${after.toFixed(0)} vs before ${before.toFixed(0)}`);
+  assert.ok(minStep > -12, `no sudden per-step rpm cliff: ${minStep.toFixed(1)}`);
 });

@@ -4,7 +4,8 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const RAD2RPM = 30 / Math.PI;
 
 function interp(table, x) {
-  if (x <= table[0][0]) return table[0][1] * Math.max(0, x / table[0][0]);
+  // Below the first point a fuelled diesel still makes useful torque (it can spool up from cranking speed), tapering to 0 at standstill.
+  if (x <= table[0][0]) return table[0][1] * (x <= 0 ? 0 : 0.6 + 0.4 * Math.min(1, x / table[0][0]));
   for (let i = 1; i < table.length; i++) {
     if (x <= table[i][0]) {
       const [x0, y0] = table[i - 1]; const [x1, y1] = table[i];
@@ -32,6 +33,7 @@ export class Engine {
     this.limiterCut = false;
     this.crankTime = 0;
     this.runTime = 0; // seconds since the engine fired
+    this.spooled = false; // true once the engine has run up past 400 rpm after firing (stall protection is lenient until then)
     this.selfTest = 0; // seconds since ignition on
     this.coolant = ambient;
     this.oilTemp = ambient;
@@ -42,6 +44,7 @@ export class Engine {
     this.fuelRate = 0; // L/h
     this.indicatedTorque = 0;
     this.frictionTorque = 0;
+    this.pumpingTorque = 0; // closed-throttle drag
     this.netTorqueOut = 0; // torque available at the crank after friction (excl. load)
     this.voltage = 25.2;
     this.batterySoc = 0.92;
@@ -114,7 +117,7 @@ export class Engine {
         this.state = 'running';
         this.starter = false;
         this.idleIntegral = 0.05;
-        this.runTime = 0;
+        this.runTime = 0; this.spooled = false;
         this.events.push('engine_fired');
       }
     }
@@ -157,14 +160,17 @@ export class Engine {
       this.boost += (0 - this.boost) * clamp(dt * 2, 0, 1);
     }
 
+    // Closed-throttle drag: lets a heavy flywheel wind down over a few seconds instead of coasting for ever.
+    this.pumpingTorque = this.state !== 'cranking' ? (1 - this.throttle) * (spec.pumping ?? 0) * clamp(rpm / 1500, 0, 1.6) : 0;
     this.indicatedTorque = Tind;
-    this.netTorqueOut = Tind - fric;
-    const net = Tind - fric - loadTorque + torqueStarter;
+    this.netTorqueOut = Tind - fric - this.pumpingTorque;
+    const net = Tind - fric - this.pumpingTorque - loadTorque + torqueStarter;
     this.omega = Math.max(0, this.omega + (net / spec.inertia) * dt);
     if (this.state !== 'running' && this.omega < 0.5 && this.state !== 'cranking') this.omega = 0;
 
     if (this.state === 'running') {
-      if (this.rpm < 220 && this.runTime > 1.2) { this.state = 'off'; this.events.push('stall'); }
+      if (this.rpm > 400) this.spooled = true;
+      if (this.rpm < 220 && this.runTime > (this.spooled ? 1.2 : 4)) { this.state = 'off'; this.events.push('stall'); }
       this.loadFraction = clamp((Tind) / Math.max(1, this.fullTorque(this.rpm)), 0, 1);
     } else this.loadFraction = 0;
 

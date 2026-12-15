@@ -1,3 +1,4 @@
+import { engineWorkletSource } from './EngineSynth.js';
 import { engineVoice, tyreVoice, windVoice, rainVoice, interiorMix, thunderDelay, thunderGain, wiperReversal, smoothK, clamp, lerp } from './audioMath.js';
 
 /** Builds a PeriodicWave with a diesel-like harmonic spectrum (strong low orders, slow roll-off, fixed odd phases). */
@@ -39,6 +40,7 @@ export class BusAudio {
     e.starter = c.createOscillator(); e.starter.type = 'sawtooth'; e.starter.frequency.value = 300; e.sLp = a.filter('lowpass', 1100, 0.7); e.gStarter = a.gain(0, e.out); e.starter.connect(e.sLp); e.sLp.connect(e.gStarter);
     for (const o of [e.main, e.lope, e.sub, e.turbo, e.starter]) o.start();
     e.master = a.gain(0, a.buses.engine); e.out.connect(e.master);
+    this._loadEngineWorklet(c);
     // gearbox / driveline whine
     e.whine = c.createOscillator(); e.whine.type = 'sine'; e.whine.frequency.value = 400; e.gWhine = a.gain(0, e.master); e.whine.connect(e.gWhine); e.whine.start();
 
@@ -70,6 +72,24 @@ export class BusAudio {
     this.buzzT = 0;
   }
 
+  /**
+   * The detailed engine voice (per-cylinder combustion pulses, knock, resonances) runs in an AudioWorklet. Until it has loaded,
+   * and on browsers without worklets, the simple oscillator voice above keeps playing.
+   */
+  _loadEngineWorklet(c) {
+    const e = this.eng;
+    if (!c.audioWorklet || typeof AudioWorkletNode === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) return;
+    let url = null;
+    try { url = URL.createObjectURL(new Blob([engineWorkletSource()], { type: 'text/javascript' })); } catch (_) { return; }
+    c.audioWorklet.addModule(url).then(() => {
+      const n = new AudioWorkletNode(c, 'route12-engine', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { cylinders: this.cyl } });
+      e.node = n; e.p = { rpm: n.parameters.get('rpm'), load: n.parameters.get('load'), throttle: n.parameters.get('throttle'), fired: n.parameters.get('fired') };
+      n.connect(e.body);
+      for (const g of [e.gMain, e.gLope, e.gSub]) g.gain.setTargetAtTime(0, this.a.now, 0.05);
+      e.useWorklet = true;
+    }).catch((err) => console.info('[Route12] engine worklet unavailable, using the simple engine voice', err && err.message)).then(() => URL.revokeObjectURL(url));
+  }
+
   /** Exterior sounds are muffled by the cab: lower the filter cut-offs and the level as `mix` rises towards 1. */
   _apply(param, v, tau = 0.05) { param.setTargetAtTime(v, this.a.now, tau); }
 
@@ -90,11 +110,18 @@ export class BusAudio {
     // engine
     const v = engineVoice({ rpm: snap.rpm, throttle: snap.throttle, load: snap.load, boost: snap.boost, state: snap.engineState, cylinders: this.cyl, maxRpm: this.maxRpm });
     const jitter = 1 + (Math.random() - 0.5) * 0.012 * (1.2 - clamp(snap.rpm / this.maxRpm, 0, 1));
-    this._apply(e.main.frequency, v.fire * jitter, 0.03); this._apply(e.lope.frequency, v.fire * 0.5 * jitter, 0.05); this._apply(e.sub.frequency, v.fire, 0.04);
-    this._apply(e.gMain.gain, 0.5 * (0.85 + Math.random() * 0.3), 0.03);
-    this._apply(e.master.gain, v.gain * lerp(1, 0.62, mix), tau);
-    this._apply(e.lp.frequency, v.cutoff * lerp(1.8, 0.55, mix), 0.08);
-    this._apply(e.nBp.frequency, v.noiseFreq, 0.1); this._apply(e.gNoise.gain, v.noiseGain, 0.08);
+    const effort = clamp(0.25 + 0.55 * snap.load + 0.45 * snap.throttle, 0, 1);
+    if (e.useWorklet) {
+      e.p.rpm.value = snap.rpm; e.p.load.value = snap.load; e.p.throttle.value = snap.throttle; e.p.fired.value = snap.engineState === 'running' ? 1 : 0;
+      this._apply(e.lp.frequency, lerp(9000, 1300 + 1900 * effort, mix), 0.08); // the cab shuts out the high knock, keeps the thump
+      this._apply(e.gNoise.gain, 0, 0.05);
+    } else {
+      this._apply(e.main.frequency, v.fire * jitter, 0.03); this._apply(e.lope.frequency, v.fire * 0.5 * jitter, 0.05); this._apply(e.sub.frequency, v.fire, 0.04);
+      this._apply(e.gMain.gain, 0.5 * (0.85 + Math.random() * 0.3), 0.03);
+      this._apply(e.lp.frequency, v.cutoff * lerp(1.8, 0.55, mix), 0.08);
+      this._apply(e.nBp.frequency, v.noiseFreq, 0.1); this._apply(e.gNoise.gain, v.noiseGain, 0.08);
+    }
+    this._apply(e.master.gain, v.gain * lerp(1, 0.62, mix) * (e.useWorklet ? 1.9 - 0.8 * effort : 1), tau);
     this._apply(e.gTurbo.gain, v.turboGain * lerp(1, 0.6, mix), 0.1); this._apply(e.turbo.frequency, v.turboFreq, 0.1);
     this._apply(e.gStarter.gain, v.starterGain * lerp(1, 0.8, mix), 0.05); this._apply(e.starter.frequency, v.starterFreq, 0.08);
     // driveline whine rises with speed, gently

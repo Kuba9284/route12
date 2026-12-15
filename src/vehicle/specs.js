@@ -1,10 +1,14 @@
-/** Engine and driveline data. Torque curves are full-load, in Nm vs rpm. */
+/**
+ * Engine and driveline data. Torque curves are full-load, in Nm vs rpm.
+ * `inertia` = crank + heavy flywheel + clutch/converter pump, kg*m^2 (a bus flywheel is several times a car's: the engine
+ * revs and falls slowly). `pumping` = closed-throttle drag (Nm at 1500 rpm) from pumping and compression losses.
+ */
 const rpm2rad = (r) => (r * Math.PI) / 30;
 
 export const ENGINES = {
   small: {
     id: 'small', name: 'SD-6.7', label: 'Small diesel', displacement: 6.7, cylinders: 6,
-    idleRpm: 650, maxRpm: 2500, inertia: 1.8, starterTorque: 240,
+    idleRpm: 650, maxRpm: 2500, inertia: 6.5, pumping: 90, starterTorque: 240,
     torque: [[500, 420], [650, 560], [800, 730], [1000, 880], [1200, 950], [1400, 980], [1600, 970], [1800, 920], [2000, 830], [2200, 700], [2400, 540], [2600, 380]],
     friction: { c0: 45, c1: 0.045 }, bsfc: 218, idleFuelBase: 0.0,
     turbo: { lag: 1.0, min: 0.86 },
@@ -12,7 +16,7 @@ export const ENGINES = {
   },
   standard: {
     id: 'standard', name: 'SD-7.7', label: 'Standard diesel', displacement: 7.7, cylinders: 6,
-    idleRpm: 650, maxRpm: 2400, inertia: 2.4, starterTorque: 280,
+    idleRpm: 650, maxRpm: 2400, inertia: 9.0, pumping: 130, starterTorque: 280,
     torque: [[500, 560], [650, 780], [800, 980], [1000, 1150], [1200, 1250], [1400, 1270], [1600, 1240], [1800, 1190], [2000, 1110], [2200, 960], [2400, 740], [2600, 460]],
     friction: { c0: 55, c1: 0.055 }, bsfc: 212,
     turbo: { lag: 0.9, min: 0.87 },
@@ -20,7 +24,7 @@ export const ENGINES = {
   },
   powerful: {
     id: 'powerful', name: 'SD-10.8', label: 'Powerful diesel', displacement: 10.8, cylinders: 6,
-    idleRpm: 600, maxRpm: 2300, inertia: 3.6, starterTorque: 400,
+    idleRpm: 600, maxRpm: 2300, inertia: 12.5, pumping: 190, starterTorque: 400,
     torque: [[500, 900], [600, 1200], [800, 1650], [1000, 1950], [1200, 2050], [1400, 2050], [1600, 1930], [1800, 1750], [2000, 1500], [2200, 1150], [2400, 700], [2600, 380]],
     friction: { c0: 75, c1: 0.075 }, bsfc: 206,
     turbo: { lag: 0.75, min: 0.89 },

@@ -24,7 +24,7 @@ async function boot() {
     throw new Error('WebGL2 is not available in this browser. Please use a recent Chrome, Edge or Firefox with hardware acceleration enabled.');
   }
   const settings = new Settings();
-  if (applyMobileDefaults(settings, currentDevice())) console.info('[BusSim] phone detected: light graphics preset applied (change it in Settings)');
+  if (applyMobileDefaults(settings, currentDevice())) console.info('[Route12] phone detected: light graphics preset applied (change it in Settings)');
   window.__stage = 'loading physics (rapier wasm)';
   const game = await Game.create({ canvas, settings });
   window.__stage = 'physics ready, building scene';

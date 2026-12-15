@@ -42,6 +42,7 @@ async function boot() {
     : mode === 'viewer' ? buildViewerScene(game)
       : buildDriveScene(game, { engineId: qs.get('engine') ?? settings.get('gameplay.engine'), transmission: qs.get('trans') ?? settings.get('gameplay.transmission'), camera: qs.get('cam') ?? 'chase', hud: qs.get('hud') !== '0', startAir: parseFloat(qs.get('air') ?? '4.5'), startHour: qs.has('time') ? parseFloat(qs.get('time')) : settings.get('gameplay.startHour'), weather: qs.get('weather') ?? settings.get('gameplay.weather') });
   if (scene.env) { applyGraphics(game, scene.env); settings.onChange(() => applyGraphics(game, scene.env)); }
+  game.addSystem({ render: function removeSplash() { document.getElementById('boot')?.remove(); this.render = () => {}; } });
   const adaptive = new AdaptiveResolution();
   game.adaptive = adaptive;
   game.addSystem({

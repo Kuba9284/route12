@@ -48,9 +48,12 @@ export function mergeKnown(base, src) {
   return out;
 }
 
+/** localStorage, or null when the browser blocks it (Safari private or 'block all cookies' modes throw on access). */
+function safeStorage() { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; } }
+
 export class Settings {
   /** @param {Storage|null} storage injectable for tests */
-  constructor(storage = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+  constructor(storage = safeStorage()) {
     this.storage = storage;
     this.data = clone(DEFAULT_SETTINGS);
     this.listeners = new Set();

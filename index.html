@@ -8,12 +8,37 @@
   <meta name="theme-color" content="#0b0d0f" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <style>
+    /* Critical styles inline: the page is dark and shows a message even if every other file fails to load. */
+    html, body { margin: 0; height: 100%; background: #0b0d0f; color: #c9d1d9; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    #boot { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; text-align: center; padding: 20px; background: #0b0d0f; }
+    #boot b { font-size: 28px; letter-spacing: .18em; color: #fff; } #boot b i { font-style: normal; color: #3ddc6a; }
+    #boot-msg { display: block; margin-top: 12px; font-size: 14px; letter-spacing: .08em; color: #8b949e; }
+    #boot-err { margin: 14px auto 0; max-width: 640px; max-height: 40vh; overflow: auto; text-align: left; white-space: pre-wrap; word-break: break-word; font: 11px/1.4 ui-monospace, Menlo, monospace; color: #ff6b6b; }
+  </style>
   <link rel="stylesheet" href="/src/ui/base.css" />
 </head>
 <body>
+  <div id="boot"><div><b>BUS <i>SIM</i></b><span id="boot-msg">Loading&hellip;</span><pre id="boot-err"></pre><noscript>JavaScript is turned off in this browser.</noscript></div></div>
+  <script>
+    // Classic script: runs even if the game bundle fails to parse. The game removes #boot once it is running.
+    (function () {
+      var msg = document.getElementById('boot-msg'), err = document.getElementById('boot-err'), t0 = Date.now();
+      function show(t) { if (document.getElementById('boot')) { msg.textContent = 'The game could not start'; err.textContent += t + '\n\n'; } }
+      window.addEventListener('error', function (e) { show((e.message || 'Error') + (e.filename ? '\n' + e.filename + ':' + e.lineno : '')); }, true);
+      window.addEventListener('unhandledrejection', function (e) { show('Promise rejected: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+      try {
+        var c = document.createElement('canvas');
+        if (typeof WebAssembly !== 'object') show('This browser has no WebAssembly.');
+        else if (!(window.WebGL2RenderingContext && c.getContext('webgl2'))) show('This browser or device has no WebGL 2, which the game needs.\n' + navigator.userAgent);
+      } catch (x) { show('Graphics check failed: ' + x); }
+      setTimeout(function () { if (document.getElementById('boot') && !err.textContent) msg.textContent = 'Still loading\u2026 (' + Math.round((Date.now() - t0) / 1000) + ' s)'; }, 8000);
+    })();
+  </script>
   <canvas id="game-canvas"></canvas>
   <div id="ui-root"></div>
   <div id="fatal-error" hidden></div>
+  <script nomodule>document.getElementById("boot-msg").textContent="This browser is too old for the game.";</script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

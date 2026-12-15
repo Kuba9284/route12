@@ -14,7 +14,7 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #ui-root { position: fixed; inset: 0; pointer-events: none; }
 #ui-root > * { pointer-events: auto; }
 #fatal-error {
-  position: fixed; inset: 0; display: grid; place-items: center; padding: 2rem;
+  position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 2rem;
   background: rgba(8, 9, 11, 0.96); color: var(--led-red); font-family: ui-monospace, monospace; white-space: pre-wrap;
 }
 #fatal-error[hidden] { display: none; }

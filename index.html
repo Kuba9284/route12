@@ -24,15 +24,26 @@
     // Classic script: runs even if the game bundle fails to parse. The game removes #boot once it is running.
     (function () {
       var msg = document.getElementById('boot-msg'), err = document.getElementById('boot-err'), t0 = Date.now();
+      var ua = navigator.userAgent;
       function show(t) { if (document.getElementById('boot')) { msg.textContent = 'The game could not start'; err.textContent += t + '\n\n'; } }
-      window.addEventListener('error', function (e) { show((e.message || 'Error') + (e.filename ? '\n' + e.filename + ':' + e.lineno : '')); }, true);
-      window.addEventListener('unhandledrejection', function (e) { show('Promise rejected: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+      function note(t) { if (document.getElementById('boot')) err.textContent += t + '\n\n'; }
+      window.__stage = 'page';
+      window.addEventListener('error', function (e) {
+        var tg = e.target;
+        if (tg && tg !== window && tg.nodeType === 1) { // a file failed to load (these events carry no message)
+          var url = tg.src || tg.href || '?', what = '[' + tg.tagName + '] could not load ' + url;
+          if (tg.tagName === 'SCRIPT' || (tg.tagName === 'LINK' && tg.rel === 'stylesheet')) show(what); else note(what);
+          return;
+        }
+        show((e.message || 'Error without message') + (e.filename ? '\n' + e.filename + ':' + e.lineno + ':' + e.colno : '') + (e.error && e.error.stack ? '\n' + e.error.stack : ''));
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) { var r = e.reason; show('Promise rejected: ' + (r && (r.stack || r.message) || r)); });
       try {
         var c = document.createElement('canvas');
         if (typeof WebAssembly !== 'object') show('This browser has no WebAssembly.');
-        else if (!(window.WebGL2RenderingContext && c.getContext('webgl2'))) show('This browser or device has no WebGL 2, which the game needs.\n' + navigator.userAgent);
+        else if (!(window.WebGL2RenderingContext && c.getContext('webgl2'))) show('This browser or device has no WebGL 2, which the game needs.\n' + ua);
       } catch (x) { show('Graphics check failed: ' + x); }
-      setTimeout(function () { if (document.getElementById('boot') && !err.textContent) msg.textContent = 'Still loading\u2026 (' + Math.round((Date.now() - t0) / 1000) + ' s)'; }, 8000);
+      setTimeout(function () { if (document.getElementById('boot')) { if (!err.textContent) msg.textContent = 'Still loading\u2026 (' + Math.round((Date.now() - t0) / 1000) + ' s)'; err.textContent += 'stage: ' + window.__stage + '\n' + ua + '\n'; } }, 8000);
     })();
   </script>
   <canvas id="game-canvas"></canvas>

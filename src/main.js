@@ -18,13 +18,16 @@ import './ui/menu.css';
 const errors = installErrorHandling();
 
 async function boot() {
+  window.__stage = 'main.js started';
   const canvas = document.getElementById('game-canvas');
   if (!document.createElement('canvas').getContext('webgl2')) {
     throw new Error('WebGL2 is not available in this browser. Please use a recent Chrome, Edge or Firefox with hardware acceleration enabled.');
   }
   const settings = new Settings();
   if (applyMobileDefaults(settings, currentDevice())) console.info('[BusSim] phone detected: light graphics preset applied (change it in Settings)');
+  window.__stage = 'loading physics (rapier wasm)';
   const game = await Game.create({ canvas, settings });
+  window.__stage = 'physics ready, building scene';
   game.audio = new AudioEngine(settings); attachUiSounds(game.audio);
   const qs = new URLSearchParams(location.search);
   const mode = qs.get('scene') ?? 'menu';
@@ -67,9 +70,14 @@ async function boot() {
     game.addSystem({ render: (_a, dt) => { t += dt * 0.15; cam.position.set(Math.sin(t) * 12, 5, Math.cos(t) * 12); cam.lookAt(0, 1, 0); } });
   }
 
+  window.__stage = 'running';
   game.start();
   // Exposed for automated verification only.
   window.__bussim = { game, settings, scene };
 }
 
-boot().catch((err) => errors.fatal('Failed to start game', err));
+boot().catch((err) => {
+  const el = document.getElementById('boot-err');
+  if (el) { document.getElementById('boot-msg').textContent = 'The game could not start'; el.textContent += 'Stage: ' + window.__stage + '\n' + (err && (err.stack || err.message) || String(err)) + '\n' + navigator.userAgent + '\n'; }
+  errors.fatal('Failed to start game', err);
+});

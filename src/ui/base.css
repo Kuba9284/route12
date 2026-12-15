@@ -1,0 +1,25 @@
+:root {
+  --bg: #0b0d0f;
+  --panel: #15181c;
+  --text: #c9d1d9;
+  --led-green: #3ddc6a;
+  --led-amber: #ffb02e;
+  --led-red: #ff4040;
+  --led-blue: #4aa8ff;
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+#game-canvas { touch-action: none; position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#ui-root { position: fixed; inset: 0; pointer-events: none; }
+#ui-root > * { pointer-events: auto; }
+#fatal-error {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 2rem;
+  background: rgba(8, 9, 11, 0.96); color: var(--led-red); font-family: ui-monospace, monospace; white-space: pre-wrap;
+}
+#fatal-error[hidden] { display: none; }
+.debug-overlay {
+  position: fixed; top: 8px; left: 8px; padding: 8px 10px; font: 12px/1.4 ui-monospace, monospace;
+  color: var(--led-green); background: rgba(0, 0, 0, 0.6); border: 1px solid #24292f; border-radius: 4px;
+  pointer-events: none; white-space: pre;
+}

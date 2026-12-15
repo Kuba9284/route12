@@ -1,0 +1,20 @@
+{
+  "name": "bus-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "High-fidelity browser bus driving simulator (Three.js + Rapier + Web Audio)",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}

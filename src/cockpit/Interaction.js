@@ -8,7 +8,7 @@ import * as THREE from 'three';
 export class Interaction {
   constructor({ camera, canvas, root, getControls, enabled, onPress = null }) {
     this.camera = camera; this.canvas = canvas; this.getControls = getControls; this.enabled = enabled; this.onPress = onPress;
-    this.ray = new THREE.Raycaster(); this.ndc = new THREE.Vector2(); this.hovered = null; this.active = null; this.pointer = null;
+    this.ray = new THREE.Raycaster(); this.ray.layers.enable(1); // the cockpit lives on layer 1 (see Renderer) this.ndc = new THREE.Vector2(); this.hovered = null; this.active = null; this.pointer = null;
     this.tip = document.createElement('div');
     Object.assign(this.tip.style, {
       position: 'fixed', pointerEvents: 'none', padding: '4px 9px', font: '600 13px system-ui, sans-serif', color: '#eaf2f4', background: 'rgba(8,12,14,0.88)',

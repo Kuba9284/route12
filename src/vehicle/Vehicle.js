@@ -85,6 +85,12 @@ export class Vehicle {
 
   setInput(i) { Object.assign(this.input, i); }
 
+  /** Steering input (-1..1, + = right) that produces the given centre-line road-wheel angle at the given speed (inverse of the steering law). */
+  steerInputFor(angle, speed = this.speed) {
+    const authority = 1 / (1 + this.cfg.steerAssistK * (Math.abs(speed) / TUNING.steerSpeedScale) ** 2);
+    return clamp(angle / (TUNING.maxSteer * (0.17 + 0.83 * authority)), -1, 1);
+  }
+
   /** Respawn upright at a position/heading (arcade-friendly recovery). */
   recover(x, z, heading) {
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading);
@@ -130,7 +136,7 @@ export class Vehicle {
     this.steerInput += clamp(target - this.steerInput, -rate * dt, rate * dt);
     const sa = Math.abs(this.speed);
     const authority = 1 / (1 + this.cfg.steerAssistK * (sa / tune.steerSpeedScale) ** 2);
-    this.steerAngle = this.steerInput * tune.maxSteer * (0.25 + 0.75 * authority);
+    this.steerAngle = this.steerInput * tune.maxSteer * (0.17 + 0.83 * authority); // full lock only at walking pace; the same lock as before at speed
     this.steeringWheel = this.steerInput * tune.steeringWheelLock;
     // Ackermann
     const L = BUS.axles.front.z - BUS.axles.rear.z;

@@ -373,19 +373,43 @@ export function createBusModel() {
   const high = [mkSpot(-0.7, 1.0, 0.38, 130, 0), mkSpot(0.7, 1.0, 0.38, 130, 0)];
   const LOW_I = 160, HIGH_I = 280;
 
+  // Additive glow sprites on the lamps: they make lit lamps unmistakable in full daylight (a lit lens alone washes out against sun-lit paint).
+  const glowTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,255,255,0.65)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const mkGlow = (list, color, size, x, y, z) => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));
+    sp.position.set(x, y, z); sp.scale.setScalar(size); sp.renderOrder = 20; body.add(sp); list.push(sp);
+  };
+  const glow = { head: [], drl: [], tail: [], brake: [], rev: [] };
+  for (const sx of [-1, 1]) {
+    mkGlow(glow.head, 0xfff1cf, 1.0, sx * 0.95, 0.99, 6.12); mkGlow(glow.drl, 0xffffff, 0.55, sx * 0.95, 0.86, 6.1);
+    mkGlow(glow.tail, 0xff3a2a, 0.6, sx * 1.12, 1.12, -6.14); mkGlow(glow.brake, 0xff2a1a, 0.9, sx * 1.12, 1.33, -6.14); mkGlow(glow.rev, 0xffffff, 0.5, sx * 0.92, 0.80, -6.09);
+  }
+  const setGlow = (list, o) => { for (const sp of list) { sp.material.opacity = o; sp.visible = o > 0.001; } };
+
   const lights = {
     state: { drl: false, position: false, low: false, high: false, brake: false, reverse: false, indL: false, indR: false, interior: 0 },
+    /** 0 (dark) .. 1 (bright day): beams and lamps are driven harder in daylight so they stay clearly visible. */
+    day: 0,
     set(patch) {
       Object.assign(this.state, patch);
-      const s = this.state;
-      M.lensHead.emissiveIntensity = s.high ? 3.2 : s.low ? 2.2 : 0;
-      M.lensDrl.emissiveIntensity = s.drl || s.position || s.low || s.high ? 2.4 : 0;
-      M.lensTail.emissiveIntensity = s.position || s.low || s.high ? 1.4 : 0;
-      M.lensBrake.emissiveIntensity = s.brake ? 3.0 : (s.position || s.low || s.high ? 0.5 : 0);
-      M.lensReverse.emissiveIntensity = s.reverse ? 2.6 : 0;
+      const s = this.state, k = 1 + 1.8 * this.day, kb = 1 + 0.4 * this.day;
+      M.lensHead.emissiveIntensity = (s.high ? 5.0 : s.low ? 4.0 : 0) * k;
+      M.lensDrl.emissiveIntensity = (s.drl || s.position || s.low || s.high ? 4.0 : 0) * k;
+      M.lensTail.emissiveIntensity = (s.position || s.low || s.high ? 1.6 : 0) * k;
+      M.lensBrake.emissiveIntensity = (s.brake ? 3.6 : (s.position || s.low || s.high ? 0.6 : 0)) * k;
+      M.lensReverse.emissiveIntensity = (s.reverse ? 4.0 : 0) * k;
       M.interiorLight.emissiveIntensity = s.interior * 2.0;
-      for (const sp of low) sp.intensity = s.low && !s.high ? LOW_I : 0;
-      for (const sp of high) sp.intensity = s.high ? HIGH_I : 0;
+      setGlow(glow.head, s.high ? 0.95 : s.low ? 0.8 : 0);
+      setGlow(glow.drl, s.drl || s.position || s.low || s.high ? 0.7 : 0);
+      setGlow(glow.tail, s.position || s.low || s.high ? 0.55 : 0);
+      setGlow(glow.brake, s.brake ? 0.95 : 0);
+      setGlow(glow.rev, s.reverse ? 0.8 : 0);
+      for (const sp of low) sp.intensity = s.low && !s.high ? LOW_I * kb : 0;
+      for (const sp of high) sp.intensity = s.high ? HIGH_I * kb : 0;
     },
     /** Indicators blink as a single material pair; call with phase on/off. */
     setIndicatorPhase(on) {

@@ -5,14 +5,14 @@ import * as THREE from 'three';
 
 export const DT = 1 / 120;
 
-export async function makeRig({ engineId = 'standard', ambient = 20, mode = 'automatic', airFull = true, surfaceAt, heading = 0, grip = 1 } = {}) {
+export async function makeRig({ engineId = 'standard', ambient = 20, mode = 'automatic', airFull = true, surfaceAt, heading = 0, grip = 1, position } = {}) {
   const physics = await PhysicsWorld.create();
   physics.setTimestep(DT);
   physics.createGround(2000);
   const pt = new Powertrain({ engineId, transmissionMode: mode, ambient });
   pt.engine.coolant = 85; pt.engine.oilTemp = 85;
   if (airFull) { pt.air.primary = pt.air.secondary = 8.4; pt.air.accessory = 8.4; }
-  const veh = new Vehicle({ physics, powertrain: pt, surfaceAt, heading });
+  const veh = new Vehicle({ physics, powertrain: pt, surfaceAt, heading, ...(position ? { position } : {}) });
   veh.gripScale = grip;
   const rig = {
     physics, pt, veh, t: 0,

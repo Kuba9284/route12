@@ -9,7 +9,7 @@ export function canvasTexture(w, h, draw) {
   draw(g, w, h);
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
+  tex.anisotropy = 16; // dash textures are always made at full resolution, whatever the graphics setting
   return { tex, canvas, g };
 }
 
@@ -48,12 +48,17 @@ export class Gauge {
   /** @param {{radius:number, dial:object, needleColor?:number, needles?:number}} o */
   constructor(o) {
     this.group = new THREE.Group();
-    const { tex } = canvasTexture(512, 512, (g, S) => drawDial(g, S, o.dial));
-    this.faceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0, roughness: 0.55 });
-    const face = new THREE.Mesh(new THREE.CircleGeometry(o.radius, 64), this.faceMat);
+    const { tex } = canvasTexture(1024, 1024, (g, S) => drawDial(g, S, o.dial));
+    // Lambert: no specular, so sky and sun glare can't wash the printed dial out (an unlit dial face is simply dark)
+    this.faceMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0 });
+    const face = new THREE.Mesh(new THREE.CircleGeometry(o.radius, 96), this.faceMat);
     face.receiveShadow = false; this.group.add(face);
-    const bezel = new THREE.Mesh(new THREE.TorusGeometry(o.radius * 1.03, o.radius * 0.07, 10, 64), new THREE.MeshStandardMaterial({ color: 0x1a1c1f, roughness: 0.4, metalness: 0.6 }));
-    bezel.position.z = 0.004; this.group.add(bezel);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(o.radius * 1.04, o.radius * 0.075, 14, 96), new THREE.MeshStandardMaterial({ color: 0xc4c9cf, roughness: 0.35, metalness: 0.5 }));
+    bezel.position.z = 0.005; this.group.add(bezel);
+    const cup = new THREE.Mesh(new THREE.CylinderGeometry(o.radius * 1.1, o.radius * 1.1, 0.008, 64), new THREE.MeshStandardMaterial({ color: 0x08090a, roughness: 0.5, metalness: 0.4 }));
+    cup.rotation.x = Math.PI / 2; cup.position.z = -0.0065; this.group.add(cup);
+    const glass = new THREE.Mesh(new THREE.CircleGeometry(o.radius * 1.0, 64), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, roughness: 0.05, metalness: 0, depthWrite: false }));
+    glass.position.z = 0.0105; this.group.add(glass);
     this.needles = [];
     const colors = o.needleColors ?? [0xff7a1a];
     for (let i = 0; i < (o.needles ?? 1); i++) {
@@ -80,7 +85,8 @@ export const LAMP_DEFS = {
 };
 
 export function lampTexture(def) {
-  return canvasTexture(128, 96, (g, w, h) => {
+  return canvasTexture(256, 192, (g) => {
+    g.scale(2, 2); const w = 128, h = 96;
     g.fillStyle = '#08090a'; g.fillRect(0, 0, w, h);
     g.strokeStyle = '#ffffff'; g.fillStyle = '#ffffff'; g.lineWidth = 7; g.lineJoin = 'round';
     if (def.text) {

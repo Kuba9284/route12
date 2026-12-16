@@ -17,26 +17,32 @@ function patternTexture(w, h, draw, repeat = [1, 1]) {
  * DriveScene; the rest are fitted but not connected in this version (their tooltip says so).
  */
 const SLOTS = [
-  // left block rows
-  { id: 'high', icon: 'beam', label: 'High beam', led: 0x4d86ff, x: -0.455, y: -0.055 }, { id: 'wipers', icon: 'wiper', label: 'Wipers', led: 0x39ff6a, x: -0.412, y: -0.055 },
-  { id: 'washer', icon: 'washer', label: 'Screen wash', x: -0.369, y: -0.055 }, { id: 'fog', icon: 'fog', label: 'Fog lights', led: 0x39ff6a, x: -0.326, y: -0.055 },
-  { id: 'indL', icon: 'indL', label: 'Left indicator', led: 0x39ff6a, x: -0.476, y: -0.115 }, { id: 'indR', icon: 'indR', label: 'Right indicator', led: 0x39ff6a, x: -0.433, y: -0.115 },
-  { id: 'heat', icon: 'heat', label: 'Heating', led: 0xffa000, x: -0.390, y: -0.115 }, { id: 'fan', icon: 'fan', label: 'Fan', led: 0x39ff6a, x: -0.347, y: -0.115 },
-  // right top block A
-  { id: 'ign', icon: 'key', label: 'Ignition', led: 0x39ff6a, x: 0.355, y: 0.095 }, { id: 'start', icon: 'start', label: 'Start', led: 0x39ff6a, x: 0.398, y: 0.095 },
-  { id: 'kneel', icon: 'kneel', label: 'Kneeling', led: 0xffa000, x: 0.441, y: 0.095 }, { id: 'ramp', icon: 'ramp', label: 'Ramp', led: 0xffa000, x: 0.484, y: 0.095 },
-  // block B
-  { id: 'shUp', icon: 'plus', label: 'Upshift', x: 0.545, y: 0.095 }, { id: 'shDn', icon: 'minus', label: 'Downshift', x: 0.588, y: 0.095 }, { id: 'mic', icon: 'mic', label: 'Driver microphone', led: 0x39ff6a, x: 0.631, y: 0.095 },
+  // left bank 1 (upper): lights and wipers
+  { id: 'high', icon: 'beam', label: 'High beam', led: 0x4d86ff, x: -0.338, y: -0.055 }, { id: 'wipers', icon: 'wiper', label: 'Wipers', led: 0x39ff6a, x: -0.314, y: -0.055 },
+  { id: 'washer', icon: 'washer', label: 'Screen wash', x: -0.289, y: -0.055 }, { id: 'fog', icon: 'fog', label: 'Fog lights', led: 0x39ff6a, x: -0.265, y: -0.055 },
+  // left bank 2 (two rows)
+  { id: 'indL', icon: 'indL', label: 'Left indicator', led: 0x39ff6a, x: -0.371, y: -0.108 }, { id: 'indR', icon: 'indR', label: 'Right indicator', led: 0x39ff6a, x: -0.346, y: -0.108 },
+  { id: 'heat', icon: 'heat', label: 'Heating', led: 0xffa000, x: -0.322, y: -0.108 }, { id: 'fan', icon: 'fan', label: 'Fan', led: 0x39ff6a, x: -0.297, y: -0.108 },
+  { id: 'decA', icon: 'vent', label: 'Ventilation', x: -0.371, y: -0.131 }, { id: 'decB', icon: 'light', label: 'Instrument lighting', x: -0.346, y: -0.131 },
+  { id: 'decC', icon: 'heat', label: 'Floor heating', x: -0.322, y: -0.131 }, { id: 'decD', icon: 'ac', label: 'Climate', x: -0.297, y: -0.131 },
+  // right bank A: four tall rockers
+  { id: 'ign', icon: 'key', label: 'Ignition', led: 0x39ff6a, x: 0.223, y: 0.040, w: 0.020, h: 0.034 }, { id: 'start', icon: 'start', label: 'Start', led: 0x39ff6a, x: 0.247, y: 0.040, w: 0.020, h: 0.034 },
+  { id: 'kneel', icon: 'kneel', label: 'Kneeling', led: 0xffa000, x: 0.271, y: 0.040, w: 0.020, h: 0.034 }, { id: 'ramp', icon: 'ramp', label: 'Ramp', led: 0xffa000, x: 0.295, y: 0.040, w: 0.020, h: 0.034 },
+  // right bank B
+  { id: 'shUp', icon: 'plus', label: 'Upshift', x: 0.331, y: 0.048, w: 0.024, h: 0.024 }, { id: 'shDn', icon: 'minus', label: 'Downshift', x: 0.360, y: 0.048, w: 0.024, h: 0.024 },
+  { id: 'mic', icon: 'mic', label: 'Driver microphone', led: 0x39ff6a, x: 0.389, y: 0.048, w: 0.024, h: 0.024 }, { id: 'decE', icon: 'vent', label: 'Ventilation', x: 0.418, y: 0.048, w: 0.024, h: 0.024 },
   // gear selector keys
-  { id: 'gearD', icon: 'D', label: 'D', led: 0xffb000, x: 0.395, y: 0.03, w: 0.034, h: 0.03, key: true }, { id: 'gearN', icon: 'N', label: 'N', led: 0xffb000, x: 0.431, y: 0.03, w: 0.034, h: 0.03, key: true },
-  { id: 'gearR', icon: 'R', label: 'R', led: 0xffb000, x: 0.467, y: 0.03, w: 0.034, h: 0.03, key: true }, { id: 'gearP', icon: 'P', label: 'P', led: 0xffb000, x: 0.503, y: 0.03, w: 0.034, h: 0.03, key: true },
-  // lower switch row with the hazard button in the centre
-  { id: 'ac', icon: 'ac', label: 'Air conditioning', led: 0x39ff6a, x: 0.325, y: -0.045 }, { id: 'mirrorHeat', icon: 'mirror', label: 'Mirror heating', led: 0xffa000, x: 0.368, y: -0.045 },
-  { id: 'demist', icon: 'heat', label: 'Demister', led: 0xffa000, x: 0.411, y: -0.045 }, { id: 'hazard', icon: 'hazard', label: 'Hazard lights', led: 0xff3a1a, x: 0.470, y: -0.045, w: 0.064, h: 0.044, red: true },
-  { id: 'sos', icon: 'sos', label: 'Emergency call', x: 0.529, y: -0.045 }, { id: 'pax', icon: 'pax', label: 'Passenger info', x: 0.572, y: -0.045 }, { id: 'sun', icon: 'sun', label: 'Interior lighting', led: 0xffa000, x: 0.615, y: -0.045 },
-  // round door buttons
-  { id: 'blankL', icon: 'blank', label: 'Spare', round: true, x: 0.355, y: -0.13 }, { id: 'doorF', icon: 'door1', label: 'Front door', led: 0xff3a1a, round: true, x: 0.425, y: -0.13 },
-  { id: 'doorR', icon: 'door2', label: 'Rear door', led: 0xff3a1a, round: true, x: 0.505, y: -0.13 }, { id: 'blankR', icon: 'blank', label: 'Spare', round: true, x: 0.575, y: -0.13 },
+  { id: 'gearD', icon: 'D', label: 'D', led: 0xffb000, x: 0.343, y: -0.021, w: 0.019, h: 0.019, key: true }, { id: 'gearN', icon: 'N', label: 'N', led: 0xffb000, x: 0.364, y: -0.021, w: 0.019, h: 0.019, key: true },
+  { id: 'gearR', icon: 'R', label: 'R', led: 0xffb000, x: 0.385, y: -0.021, w: 0.019, h: 0.019, key: true }, { id: 'gearP', icon: 'P', label: 'P', led: 0xffb000, x: 0.406, y: -0.021, w: 0.019, h: 0.019, key: true },
+  // lower switch row with the red hazard button in the middle
+  { id: 'ac', icon: 'ac', label: 'Air conditioning', led: 0x39ff6a, x: 0.249, y: -0.075 }, { id: 'mirrorHeat', icon: 'mirror', label: 'Mirror heating', led: 0xffa000, x: 0.276, y: -0.075 },
+  { id: 'demist', icon: 'heat', label: 'Demister', led: 0xffa000, x: 0.303, y: -0.075 }, { id: 'pax', icon: 'pax', label: 'Passenger info', x: 0.330, y: -0.075 },
+  { id: 'hazard', icon: 'hazard', label: 'Hazard lights', led: 0xff3a1a, x: 0.357, y: -0.075, w: 0.030, h: 0.030, red: true },
+  { id: 'sos', icon: 'sos', label: 'Emergency call', x: 0.390, y: -0.075 }, { id: 'sun', icon: 'sun', label: 'Interior lighting', led: 0xffa000, x: 0.417, y: -0.075 },
+  { id: 'apMode', icon: 'apmode', label: 'Autopilot mode', led: 0x39ff6a, x: 0.444, y: -0.075 }, { id: 'ap', icon: 'ap', label: 'Autopilot', led: 0x39ff6a, x: 0.471, y: -0.075 },
+  // round door buttons: red, lit while the door is open, blinking while it moves or a passenger asks
+  { id: 'blankL', icon: 'blank', label: 'Spare', round: true, x: 0.300, y: -0.122 }, { id: 'doorF', icon: 'door1', label: 'Front door', led: 0xff2a14, round: true, red: true, x: 0.339, y: -0.122 },
+  { id: 'doorR', icon: 'door2', label: 'Rear door', led: 0xff2a14, round: true, red: true, x: 0.396, y: -0.122 }, { id: 'blankR', icon: 'blank', label: 'Spare', round: true, x: 0.435, y: -0.122 },
 ];
 
 /** Driver's cab: floor, seat, pedals, sloped dash fascia with cluster, wheel, switch gear, left console. */
@@ -46,7 +52,8 @@ export function createCockpit(M, { redlineRpm = 2400 } = {}) {
   const X = 0.72; // driver's lateral position (+X is the bus's left)
 
   // ---- materials (solid colours; a few procedural canvas patterns for fabric / vinyl / mesh) ----------------
-  const dashLight = std(0x938f8a, 0.9), dashMid = std(0x66625e, 0.85), dashDark = std(0x2b2d30, 0.8), black = std(0x141516, 0.55, 0.1), soft = std(0x1d1e20, 0.95);
+  // ONE black for the whole dash (slab, top pad, bolster, console, trim); `trim` is only used for tiny details such as vent louvres.
+  const dashBlack = std(0x101112, 0.62, 0.08), dashLight = dashBlack, dashMid = dashBlack, dashDark = dashBlack, black = std(0x101112, 0.6, 0.05), soft = std(0x1d1e20, 0.95), trim = std(0x26282b, 0.6, 0.2);
   const floorMat = std(0xffffff, 0.8, 0, { map: patternTexture(256, 256, (g, w, h) => {
     for (let i = 0; i < 8; i++) { const v = 38 + ((i * 53) % 17); g.fillStyle = `rgb(${v},${v},${v + 2})`; g.fillRect(0, (i * h) / 8, w, h / 8); g.fillStyle = '#0d0d0e'; g.fillRect(0, (i * h) / 8, w, 2);
       for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(0,0,0,${0.05 + ((k * 7 + i) % 5) * 0.02})`; g.fillRect(((k * 97 + i * 31) % w), (i * h) / 8 + 2 + ((k * 13) % (h / 8 - 3)), 20 + (k % 5) * 14, 1); } } }, [2, 2]) });
@@ -61,110 +68,136 @@ export function createCockpit(M, { redlineRpm = 2400 } = {}) {
   const grille = new THREE.Mesh(new THREE.PlaneGeometry(0.30, 0.42), meshMat); grille.position.set(0.26, 1.205, 5.06); grille.rotation.x = -Math.PI / 2 + 0.25; group.add(grille);
   box(group, dashMid, 0.05, 1.3, 0.12, 1.22, 1.9, 5.75); // A-pillar trim
 
-  // ---- sloped fascia ------------------------------------------------------------------------------------------
+  // ---- sloped fascia: a single black slab (one extruded, rounded silhouette) with a raised hood over the cluster --------------
   const fOuter = new THREE.Group(); fOuter.position.set(X, 1.42, 5.50); fOuter.rotation.y = Math.PI; group.add(fOuter);
   const F = new THREE.Group(); F.rotation.x = -0.63; fOuter.add(F); // local +z = face normal, toward the driver's eyes
-  const slab = (w, h, d, x, y, z, mat, r = 0.012) => box(F, mat, w, h, d, x, y, z, { radius: r, seg: 2 });
-  slab(1.32, 0.45, 0.06, 0.07, 0, -0.03, dashLight, 0.03);
-  slab(0.70, 0.35, 0.02, 0, 0.0, 0.0, dashDark, 0.02); // instrument bezel
-  slab(0.74, 0.03, 0.045, 0, 0.19, 0.022, dashMid, 0.012); // shallow brow: the cluster sits recessed behind it
-  slab(0.30, 0.17, 0.014, -0.42, -0.085, 0.003, dashDark, 0.012); // left switch field
-  slab(0.40, 0.33, 0.014, 0.50, -0.01, 0.003, dashDark, 0.014); // right switch field
-
-  // Instrument cluster
-  const cl = new THREE.Group(); cl.position.set(0, 0.0, 0.012); F.add(cl);
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.64, 0.32), std(0x060708, 0.9)); cl.add(plate);
+  {
+    const xl = -0.435, xr = 0.555, yb = -0.19, ys = 0.07, yp = 0.172, rc = 0.03;
+    const sh = new THREE.Shape();
+    sh.moveTo(xl + rc, yb); sh.lineTo(xr - rc, yb); sh.quadraticCurveTo(xr, yb, xr, yb + rc);
+    sh.lineTo(xr, ys); sh.bezierCurveTo(xr, 0.125, xr - 0.09, yp, xr - 0.27, yp);
+    sh.lineTo(xl + 0.27, yp); sh.bezierCurveTo(xl + 0.09, yp, xl, 0.125, xl, ys);
+    sh.lineTo(xl, yb + rc); sh.quadraticCurveTo(xl, yb, xl + rc, yb);
+    const depth = 0.05, bevel = 0.012;
+    const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3, curveSegments: 28 });
+    geo.translate(0, 0, -(depth + bevel));
+    const slabMesh = new THREE.Mesh(geo, dashBlack); slabMesh.receiveShadow = true; slabMesh.castShadow = false; F.add(slabMesh);
+  }
+  const slab = (w, h, d, x, y, z, mat, r = 0.012) => box(F, mat, w, h, d, x, y, z, { radius: r, seg: 2, cast: false });
+  // Instrument cluster: no separate housing, the big dials sit directly on the black dash with satin-chrome rings, a framed colour
+  // display between them and the warning lamps underneath.
+  const chrome = std(0xc4c9cf, 0.35, 0.5);
+  const cl = new THREE.Group(); cl.position.set(0, 0.0, 0.003); F.add(cl);
   const dial = (radius, extra, x, y, needles = 1, needleColors = [0xf4f4ee]) => { const gg = new Gauge({ radius, needles, needleColors, dial: extra }); gg.group.position.set(x, y, 0.002); cl.add(gg.group); return gg; };
-  const speed = dial(0.1, { min: 0, max: 120, major: 20, minor: 5, fontScale: 0.08, texts: [{ text: 'km/h', y: 0.2, size: 0.07 }], zones: [{ from: 0.84, to: 1.0, color: '#b3261e' }] }, -0.19, 0.015);
-  const tacho = dial(0.1, { min: 0, max: 3000, major: 500, minor: 100, labelFn: (v) => String(v / 100), fontScale: 0.085, texts: [{ text: '1/min x100', y: 0.2, size: 0.06 }],
-    zones: [{ from: (redlineRpm - 100) / 3000, to: 1.0, color: '#b3261e' }, { from: 0.17, to: 0.5, color: '#2e7d3b' }] }, 0.19, 0.015);
-  const air = dial(0.04, { min: 0, max: 10, major: 2, minor: 1, fontScale: 0.11, texts: [{ text: 'bar', y: 0.3, size: 0.12 }], zones: [{ from: 0, to: 0.55, color: '#b3261e' }] }, 0, -0.095, 2, [0xff8a2a, 0xf4f4ee]);
-  const fuel = dial(0.027, { min: 0, max: 1, major: 0.5, minor: 0.25, label: false, texts: [{ text: 'E', x: -0.27, y: 0.32, size: 0.2 }, { text: 'F', x: 0.27, y: 0.32, size: 0.2 }, { text: '⛽', y: -0.28, size: 0.2 }], zones: [{ from: 0, to: 0.12, color: '#b3261e' }] }, -0.19, -0.042);
-  const coolant = dial(0.027, { min: 40, max: 120, major: 40, minor: 20, label: false, texts: [{ text: 'C', x: -0.27, y: 0.32, size: 0.2 }, { text: 'H', x: 0.27, y: 0.32, size: 0.2 }, { text: '°C', y: -0.28, size: 0.2 }], zones: [{ from: 0.8, to: 1.0, color: '#b3261e' }] }, 0.19, -0.042);
-  const gauges = [speed, tacho, air, coolant, fuel];
-  // Colour display between the dials
-  const TFT_W = 256, TFT_H = 312;
-  const tft = canvasTexture(TFT_W, TFT_H, () => {});
-  const tftMat = new THREE.MeshStandardMaterial({ color: 0x000000, map: tft.tex, emissive: 0xffffff, emissiveMap: tft.tex, emissiveIntensity: 0, roughness: 0.25 });
-  const tftBezel = new THREE.Mesh(new THREE.PlaneGeometry(0.152, 0.186), std(0x0c0d0e, 0.4, 0.3)); tftBezel.position.set(0, 0.043, 0.0015); cl.add(tftBezel);
-  const tftMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.14 * TFT_H / TFT_W), tftMat); tftMesh.position.set(0, 0.043, 0.003); cl.add(tftMesh);
-  // Warning lamp strip
+  const speed = dial(0.068, { min: 0, max: 120, major: 20, minor: 5, fontScale: 0.085, texts: [{ text: 'km/h', y: 0.14, size: 0.07 }], zones: [{ from: 0.84, to: 1.0, color: '#b3261e' }] }, -0.127, 0.016);
+  const tacho = dial(0.068, { min: 0, max: 3000, major: 500, minor: 100, labelFn: (v) => String(v / 100), fontScale: 0.09, texts: [{ text: '1/min x100', y: 0.14, size: 0.058 }],
+    zones: [{ from: (redlineRpm - 100) / 3000, to: 1.0, color: '#b3261e' }, { from: 0.17, to: 0.5, color: '#2e7d3b' }] }, 0.127, 0.016);
+  const fuel = dial(0.0175, { min: 0, max: 1, major: 0.5, minor: 0.25, label: false, texts: [{ text: 'E', x: -0.27, y: 0.32, size: 0.22 }, { text: 'F', x: 0.27, y: 0.32, size: 0.22 }, { text: '⛽', y: -0.28, size: 0.24 }], zones: [{ from: 0, to: 0.12, color: '#b3261e' }] }, -0.127, -0.027);
+  const coolant = dial(0.0175, { min: 40, max: 120, major: 40, minor: 20, label: false, texts: [{ text: 'C', x: -0.27, y: 0.32, size: 0.22 }, { text: 'H', x: 0.27, y: 0.32, size: 0.22 }, { text: '°C', y: -0.28, size: 0.22 }], zones: [{ from: 0.8, to: 1.0, color: '#b3261e' }] }, 0.127, -0.027);
+  const gauges = [speed, tacho, coolant, fuel];
+  // Colour display between the dials (supply-air bars are shown here: there is no separate air gauge on this cluster)
+  const TFT_W = 256, TFT_H = 312, TFT_K = 2; // drawn at 2x for a crisp picture
+  const tft = canvasTexture(TFT_W * TFT_K, TFT_H * TFT_K, (g) => g.scale(TFT_K, TFT_K));
+  const tftMat = new THREE.MeshLambertMaterial({ color: 0x000000, map: tft.tex, emissive: 0xffffff, emissiveMap: tft.tex, emissiveIntensity: 0 });
+  const TW = 0.074, TH = TW * TFT_H / TFT_W, TY = 0.022;
+  const tftBezel = new THREE.Mesh(new THREE.PlaneGeometry(TW + 0.008, TH + 0.008), std(0x050607, 0.4, 0.3)); tftBezel.position.set(0, TY, 0.0015); cl.add(tftBezel);
+  const tftMesh = new THREE.Mesh(new THREE.PlaneGeometry(TW, TH), tftMat); tftMesh.position.set(0, TY, 0.003); cl.add(tftMesh);
+  for (const [w, h, x, y] of [[TW + 0.016, 0.004, 0, TY + TH / 2 + 0.006], [TW + 0.016, 0.004, 0, TY - TH / 2 - 0.006], [0.004, TH + 0.016, -TW / 2 - 0.006, TY], [0.004, TH + 0.016, TW / 2 + 0.006, TY]])
+    box(cl, chrome, w, h, 0.006, x, y, 0.003, { radius: 0.0015, seg: 2, cast: false });
+  // Warning lamps: two rows of six below the display
   const lampMats = {};
   LAMP_IDS.forEach((id, i) => {
     const def = LAMP_DEFS[id], { tex } = lampTexture(def);
-    const mat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, map: tex, emissive: def.color, emissiveMap: tex, emissiveIntensity: 0, roughness: 0.6 });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.040, 0.027), mat); m.position.set(-0.275 + (i + 0.5) * (0.55 / LAMP_IDS.length), -0.143, 0.002); cl.add(m); lampMats[id] = mat;
+    const mat = new THREE.MeshLambertMaterial({ color: 0x3a3a3a, map: tex, emissive: def.color, emissiveMap: tex, emissiveIntensity: 0 });
+    const col = i % 6, row = Math.floor(i / 6);
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.0165, 0.0124), mat); m.position.set((col - 2.5) * 0.0185, -0.0425 - row * 0.0155, 0.002); cl.add(m); lampMats[id] = mat;
   });
+  // chrome accent strip under the cluster, like a trim line across the dash
+  box(F, chrome, 0.40, 0.0035, 0.004, 0, -0.0125 - 0.0, 0.0025, { radius: 0.001, seg: 2, cast: false }).position.set(0.0, -0.083, 0.003);
   let tftSig = '';
-  const drawTft = (d, ctx, power, blink) => {
-    const sig = power ? `${d.gear}|${d.clock}|${d.line}|${d.warn}|${d.warn ? blink : ''}|${Math.round(ctx.kmh)}|${ctx.doorF}|${ctx.doorR}|${d.line === 'SELF TEST'}` : 'off';
+  const drawTft = (d, ctx, power, blink, air, auto) => {
+    const sig = power ? `${d.gear}|${d.clock}|${d.line}|${d.warn}|${d.warn ? blink : ''}|${Math.round(ctx.kmh)}|${ctx.doorF}|${ctx.doorR}|${Math.round(air[0] * 24)}|${Math.round(air[1] * 24)}|${d.line === 'SELF TEST'}|${auto ?? ''}` : 'off';
     if (sig === tftSig) return; tftSig = sig;
-    const g = tft.g; g.fillStyle = '#08121c'; g.fillRect(0, 0, TFT_W, TFT_H);
+    const g = tft.g; g.setTransform(TFT_K, 0, 0, TFT_K, 0, 0); g.fillStyle = '#08121c'; g.fillRect(0, 0, TFT_W, TFT_H);
     if (!power) { tft.tex.needsUpdate = true; return; }
     const grad = g.createLinearGradient(0, 0, 0, TFT_H); grad.addColorStop(0, '#0d2236'); grad.addColorStop(1, '#06101a'); g.fillStyle = grad; g.fillRect(0, 28, TFT_W, TFT_H - 28);
-    g.fillStyle = d.warn ? (blink ? '#b3261e' : '#5a1511') : '#1c2b38'; g.fillRect(0, 0, TFT_W, 30);
-    g.fillStyle = '#e8f0f4'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '600 20px "DejaVu Sans", Arial, sans-serif'; g.fillText(d.warn || 'Vehicle', 8, 16);
+    g.fillStyle = d.warn ? (blink ? '#b3261e' : '#5a1511') : auto ? '#1d6b35' : '#1c2b38'; g.fillRect(0, 0, TFT_W, 30);
+    g.fillStyle = '#e8f0f4'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '600 20px "DejaVu Sans", Arial, sans-serif'; g.fillText(d.warn || (auto ? 'AUTOPILOT' : 'Vehicle'), 8, 16);
     g.textAlign = 'right'; g.fillText(d.clock, TFT_W - 8, 16);
-    // bus pictogram
-    g.save(); g.translate(28, 70); g.strokeStyle = '#d9e6ee'; g.lineWidth = 4; g.fillStyle = '#143247';
+    // bus pictogram (doors turn red while open)
+    g.save(); g.translate(28, 40); g.strokeStyle = '#d9e6ee'; g.lineWidth = 4; g.fillStyle = '#143247';
     g.beginPath(); g.roundRect(0, 0, 200, 62, 9); g.fill(); g.stroke();
     g.fillStyle = '#7fb9d6'; for (let i = 0; i < 4; i++) g.fillRect(14 + i * 34, 10, 26, 22);
     g.fillStyle = ctx.doorF ? '#ff4a30' : '#39d36a'; g.fillRect(172, 8, 16, 46); g.fillStyle = ctx.doorR ? '#ff4a30' : '#39d36a'; g.fillRect(64, 36, 20, 18);
     g.fillStyle = '#d9e6ee'; g.beginPath(); g.arc(46, 64, 11, 0, 6.3); g.arc(160, 64, 11, 0, 6.3); g.fill(); g.restore();
-    g.fillStyle = '#e8f0f4'; g.textAlign = 'left'; g.font = '700 68px "DejaVu Sans Mono", monospace'; g.fillText(d.gear, 14, 188);
-    g.textAlign = 'right'; g.font = '700 68px "DejaVu Sans Mono", monospace'; g.fillText(String(Math.round(ctx.kmh)), TFT_W - 14, 188);
-    g.font = '600 20px "DejaVu Sans", Arial, sans-serif'; g.fillStyle = '#8fb3c6'; g.fillText('km/h', TFT_W - 14, 232);
-    g.textAlign = 'center'; g.fillStyle = d.line === 'SELF TEST' ? '#ffb000' : '#e8f0f4'; g.font = '600 26px "DejaVu Sans", Arial, sans-serif'; g.fillText(d.line, TFT_W / 2, 280);
+    // supply-air bars (two circuits)
+    g.textBaseline = 'middle'; g.font = '600 16px "DejaVu Sans", Arial, sans-serif'; g.textAlign = 'left';
+    [[0, 128], [1, 148]].forEach(([i, y]) => {
+      const v = air[i]; g.fillStyle = '#8fb3c6'; g.fillText(i ? '2' : '1', 14, y + 6);
+      g.fillStyle = '#10202c'; g.fillRect(34, y, 150, 12);
+      g.fillStyle = v < 0.55 ? '#ff4a30' : '#39d36a'; g.fillRect(34, y, 150 * Math.max(0, Math.min(1, v)), 12);
+      g.fillStyle = '#cfe0e8'; for (let k = 1; k < 5; k++) g.fillRect(34 + k * 30 - 1, y, 2, 12);
+    });
+    g.fillStyle = '#8fb3c6'; g.textAlign = 'left'; g.fillText('bar', 194, 144);
+    g.fillStyle = '#e8f0f4'; g.textAlign = 'left'; g.font = '700 64px "DejaVu Sans Mono", monospace'; g.fillText(d.gear, 14, 205);
+    g.textAlign = 'right'; g.font = '700 64px "DejaVu Sans Mono", monospace'; g.fillText(String(Math.round(ctx.kmh)), TFT_W - 14, 205);
+    g.font = '600 20px "DejaVu Sans", Arial, sans-serif'; g.fillStyle = '#8fb3c6'; g.fillText('km/h', TFT_W - 14, 245);
+    g.textAlign = 'center'; g.fillStyle = auto ? '#6dff9a' : d.line === 'SELF TEST' ? '#ffb000' : '#e8f0f4'; g.font = '600 26px "DejaVu Sans", Arial, sans-serif'; g.fillText(auto || d.line, TFT_W / 2, 288);
     tft.tex.needsUpdate = true;
   };
 
   // Round vents
   const vent = (x, y, r) => {
     const g = new THREE.Group(); g.position.set(x, y, 0.004); F.add(g);
-    const ring = cyl(g, dashMid, r, r * 1.04, 0.02, 0, 0, 0.01, 'z', 32); ring.castShadow = false;
-    const core = cyl(g, black, r * 0.78, r * 0.78, 0.024, 0, 0, 0.012, 'z', 32); core.castShadow = false;
-    for (let i = -2; i <= 2; i++) box(g, dashMid, r * 1.3, 0.004, 0.012, 0, i * r * 0.28, 0.026, { cast: false });
-    cyl(g, dashDark, r * 0.2, r * 0.2, 0.03, 0, 0, 0.026, 'z', 16);
+    const ring = cyl(g, chrome, r * 1.06, r * 1.08, 0.014, 0, 0, 0.008, 'z', 40); ring.castShadow = false;
+    const ring2 = cyl(g, dashBlack, r, r * 1.04, 0.02, 0, 0, 0.01, 'z', 40); ring2.castShadow = false;
+    const core = cyl(g, black, r * 0.8, r * 0.8, 0.024, 0, 0, 0.012, 'z', 40); core.castShadow = false;
+    for (let i = -3; i <= 3; i++) box(g, trim, r * 1.3 * Math.sqrt(1 - Math.pow(i / 3.6, 2)), 0.0032, 0.010, 0, i * r * 0.22, 0.026, { cast: false });
+    cyl(g, trim, r * 0.16, r * 0.16, 0.03, 0, 0, 0.026, 'z', 20);
   };
-  vent(-0.515, 0.03, 0.043); vent(0.685, -0.1, 0.034);
+  vent(-0.348, 0.006, 0.042); vent(0.474, 0.006, 0.042);
 
   // ---- switch gear -----------------------------------------------------------------------------------------------
   const controls = [];
   const makeButton = (s) => {
-    const w = s.w ?? 0.036, h = s.h ?? 0.034;
-    const grp = new THREE.Group(); grp.position.set(s.x, s.y, 0.01); F.add(grp);
-    const capMat = new THREE.MeshStandardMaterial({ color: s.red ? 0x8a1d1d : 0x17181a, emissive: 0x000000, roughness: 0.55, metalness: 0.1 });
-    const iconMat = new THREE.MeshStandardMaterial({ color: s.red ? 0xffd5cc : 0x6b6f73, map: iconTexture(s.icon), emissive: s.led ?? 0x000000, emissiveMap: iconTexture(s.icon), emissiveIntensity: 0, roughness: 0.5 });
-    const well = s.round ? cyl(grp, dashMid, 0.027, 0.029, 0.006, 0, 0, 0, 'z', 24) : box(grp, black, w + 0.005, h + 0.005, 0.006, 0, 0, 0, { radius: 0.003, seg: 2, cast: false });
+    const w = s.w ?? 0.022, h = s.h ?? 0.022;
+    const grp = new THREE.Group(); grp.position.set(s.x, s.y, 0.004); F.add(grp);
+    const capMat = new THREE.MeshStandardMaterial({ color: s.red ? 0x5c0f0c : 0x17181a, emissive: 0x000000, roughness: 0.5, metalness: 0.1 });
+    const iconMat = new THREE.MeshLambertMaterial({ color: s.red ? 0xffd5cc : 0x6b6f73, map: iconTexture(s.icon), emissive: s.led ?? 0x000000, emissiveMap: iconTexture(s.icon), emissiveIntensity: 0 });
+    const well = s.round ? cyl(grp, dashBlack, 0.0215, 0.023, 0.006, 0, 0, 0, 'z', 32) : box(grp, black, w + 0.004, h + 0.004, 0.006, 0, 0, 0, { radius: 0.002, seg: 2, cast: false });
     const capG = new THREE.Group(); capG.position.z = 0.009; grp.add(capG);
     let cap, ring = null, ringMat = null;
     if (s.round) {
-      cap = cyl(capG, capMat, 0.019, 0.02, 0.012, 0, 0, 0, 'z', 24); cap.castShadow = false;
+      cap = cyl(capG, capMat, 0.0155, 0.0165, 0.012, 0, 0, 0, 'z', 32); cap.castShadow = false;
       ringMat = new THREE.MeshStandardMaterial({ color: 0x2a2020, emissive: s.led ?? 0x000000, emissiveIntensity: 0, roughness: 0.4 });
-      ring = new THREE.Mesh(new THREE.TorusGeometry(0.0235, 0.0032, 8, 32), ringMat); ring.position.z = 0.002; capG.add(ring);
-    } else cap = box(capG, capMat, w, h, 0.012, 0, 0, 0, { radius: 0.003, seg: 2, cast: false });
+      ring = new THREE.Mesh(new THREE.TorusGeometry(0.0185, 0.0026, 10, 40), ringMat); ring.position.z = 0.002; capG.add(ring);
+    } else cap = box(capG, capMat, w, h, 0.012, 0, 0, 0, { radius: 0.002, seg: 2, cast: false });
     const iconSize = s.key ? Math.min(w, h) * 0.9 : Math.min(w, h) * 0.78;
     const icon = new THREE.Mesh(new THREE.PlaneGeometry(iconSize, iconSize), iconMat); icon.position.z = 0.0066; capG.add(icon);
-    const ctl = { kind: 'button', capG, iconMat, ringMat, capMat, hits: [cap, well], hover: false, pressed: false, base: 0.009, def: { id: s.id, label: s.label, get: () => false, tooltip: () => `${s.label} (not connected in this version)`, press() {} } };
+    const ctl = { kind: 'button', capG, iconMat, ringMat, capMat, glow: !!s.red, ledColor: s.led ?? 0xff3a1a, hits: [cap, well], hover: false, pressed: false, base: 0.009, def: { id: s.id, label: s.label, get: () => false, tooltip: () => `${s.label} (not connected in this version)`, press() {} } };
     for (const m of ctl.hits) m.userData.control = ctl;
     controls.push(ctl); return ctl;
   };
   const byId = {};
   for (const s of SLOTS) byId[s.id] = makeButton(s);
   // Small warm cab light above the driver (switched by the 'interior lighting' button)
-  const cabLight = new THREE.PointLight(0xffe3b8, 0, 3.4, 1.4); cabLight.position.set(X + 0.15, 2.25, 5.0); group.add(cabLight);
+  const cabLight = new THREE.PointLight(0xffe3b8, 0, 3.4, 1.4); cabLight.position.set(X + 0.15, 2.36, 5.0); group.add(cabLight);
+  // Ceiling lamp fixture: its lens glows by itself, so the cab light is plainly visible in daylight too
+  const cabLampMat = new THREE.MeshStandardMaterial({ color: 0x2a2724, emissive: 0xffe0aa, emissiveIntensity: 0, roughness: 0.5 });
+  box(group, trim, 0.20, 0.014, 0.075, X + 0.15, 2.455, 5.0, { radius: 0.004, cast: false });
+  box(group, cabLampMat, 0.17, 0.008, 0.055, X + 0.15, 2.447, 5.0, { radius: 0.003, cast: false });
 
   // Light rotary (A / 0 / parking / low beam) on the left of the cluster
   {
-    const grp = new THREE.Group(); grp.position.set(-0.395, 0.07, 0.01); F.add(grp);
+    const grp = new THREE.Group(); grp.position.set(-0.261, 0.027, 0.004); F.add(grp);
     const marks = patternTexture(128, 128, (g) => { g.fillStyle = 'rgba(0,0,0,0)'; g.clearRect(0, 0, 128, 128); g.fillStyle = '#e8e8e2'; g.font = '700 17px "DejaVu Sans", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       [['0', -45], ['P', 0], ['L', 45]].forEach(([t, a]) => g.fillText(t, 64 + Math.sin(a * D2R) * 50, 64 - Math.cos(a * D2R) * 50)); });
-    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), new THREE.MeshStandardMaterial({ map: marks, transparent: true, roughness: 0.6, color: 0xffffff, depthWrite: false })); lab.position.z = -0.002; grp.add(lab);
-    const base = cyl(grp, dashDark, 0.03, 0.032, 0.008, 0, 0, 0.002, 'z', 28); base.castShadow = false;
+    const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.085), new THREE.MeshStandardMaterial({ map: marks, transparent: true, roughness: 0.6, color: 0xffffff, depthWrite: false })); lab.position.z = -0.002; grp.add(lab);
+    const base = cyl(grp, chrome, 0.026, 0.028, 0.008, 0, 0, 0.002, 'z', 32); base.castShadow = false;
     const knob = new THREE.Group(); knob.position.z = 0.006; grp.add(knob);
     const capMat = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.5, metalness: 0.3, emissive: 0, });
-    const body = cyl(knob, capMat, 0.024, 0.027, 0.02, 0, 0, 0.01, 'z', 28); body.castShadow = false;
-    box(knob, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.3 }), 0.004, 0.02, 0.003, 0, 0.012, 0.021, { cast: false });
+    const body = cyl(knob, capMat, 0.020, 0.022, 0.016, 0, 0, 0.008, 'z', 32); body.castShadow = false;
+    box(knob, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.3 }), 0.003, 0.014, 0.003, 0, 0.009, 0.0165, { cast: false });
     const ctl = { kind: 'rotary', knob, angle: 0, angles: [-45, 0, 45], capMat, hits: [body, base], hover: false, pressed: false, def: { id: 'lights', label: 'Lights', get: () => 0, tooltip: () => 'Lights (not connected)', press() {} } };
     for (const m of ctl.hits) m.userData.control = ctl;
     controls.push(ctl); byId.lights = ctl;
@@ -238,7 +271,7 @@ export function createCockpit(M, { redlineRpm = 2400 } = {}) {
   // ---- navigation tablet on a stalk (top right of the dash) ------------------------------------------------------------
   const NAV_W = 512, NAV_H = 336;
   const nav = canvasTexture(NAV_W, NAV_H, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, NAV_W, NAV_H); });
-  const navMat = new THREE.MeshStandardMaterial({ color: 0x000000, map: nav.tex, emissive: 0xffffff, emissiveMap: nav.tex, emissiveIntensity: 0, roughness: 0.3 });
+  const navMat = new THREE.MeshLambertMaterial({ color: 0x000000, map: nav.tex, emissive: 0xffffff, emissiveMap: nav.tex, emissiveIntensity: 0 });
   const navPos = new THREE.Vector3(X - 0.40, 1.73, 5.62);
   const navGroup = new THREE.Group(); navGroup.position.copy(navPos);
   navGroup.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(X, 2.06, 4.62), navPos, new THREE.Vector3(0, 1, 0)));
@@ -266,7 +299,7 @@ export function createCockpit(M, { redlineRpm = 2400 } = {}) {
   const D2 = (a) => a * D2R;
 
   return {
-    group, model, gauges, lampMats, steerSpinner: spinner, hornPad, controls, byId, cabLight,
+    group, model, gauges, lampMats, steerSpinner: spinner, hornPad, controls, byId, cabLight, cabLampMat,
     nav: { g: nav.g, tex: nav.tex, w: NAV_W, h: NAV_H, mat: navMat, mesh: navScreen },
     /** Attach simulation behaviour to a control slot: {get, led, press, release, tooltip, angles}. */
     bind(id, b) {
@@ -276,13 +309,13 @@ export function createCockpit(M, { redlineRpm = 2400 } = {}) {
     update(dt, snap, ctx) {
       model.update(dt, snap, ctx);
       const f = model.f;
-      speed.set(0, f.speed); tacho.set(0, f.tacho); air.set(0, f.airPrimary); air.set(1, f.airSecondary); coolant.set(0, f.coolant); fuel.set(0, f.fuel);
+      speed.set(0, f.speed); tacho.set(0, f.tacho); coolant.set(0, f.coolant); fuel.set(0, f.fuel);
       const bl = model.power ? (ctx.night ? 0.8 : 1.0) : 0;
       for (const g of gauges) g.backlight(bl);
       for (const id of LAMP_IDS) lampMats[id].emissiveIntensity = model.lamps[id] ? 2.4 : 0;
       tftMat.emissiveIntensity = model.power ? 1.15 : 0;
       blinkPhase += dt;
-      drawTft(model.power ? model.display : { gear: '', clock: '', line: '', warn: '' }, { kmh: ctx.kmh, doorF: ctx.doorFront, doorR: ctx.doorRear }, model.power, Math.floor(blinkPhase * 2) % 2 === 0);
+      drawTft(model.power ? model.display : { gear: '', clock: '', line: '', warn: '' }, { kmh: ctx.kmh, doorF: ctx.doorFront, doorR: ctx.doorRear }, model.power, Math.floor(blinkPhase * 2) % 2 === 0, [f.airPrimary, f.airSecondary], ctx.autoText ?? null);
       spinner.rotation.z = -ctx.steeringWheel;
       accelPedal.rotation.x = 0.55 - 0.30 * (ctx.throttle ?? 0); brakePedal.rotation.x = 0.55 - 0.30 * (ctx.brake ?? 0);
       // switch gear follows its simulated state
@@ -293,9 +326,15 @@ export function createCockpit(M, { redlineRpm = 2400 } = {}) {
           const on = d.led ? d.led() : !!v;
           c.capG.position.z += ((c.pressed || (v && !c.def.momentary) ? c.base - 0.0035 : c.base) - c.capG.position.z) * k;
           c.iconMat.emissiveIntensity = on ? 2.4 : 0; if (c.ringMat) c.ringMat.emissiveIntensity = on ? 2.6 : 0;
+          c.lit = on;
         } else if (c.kind === 'rotary') { const t = D2(c.angles[v] ?? 0); c.angle += (t - c.angle) * k; c.knob.rotation.z = -c.angle; }
         else if (c.kind === 'lever') { const t = v ? 0 : -0.95; c.angle += (t - c.angle) * k; c.lever.rotation.x = c.angle; }
-        if (c.capMat) { c.capMat.emissive.setHex(c.hover ? 0x2f5f78 : 0x000000); c.capMat.emissiveIntensity = c.hover ? 1.0 : 0; }
+        if (c.capMat) {
+          // red buttons (doors, hazard) light their whole cap, not just the icon
+          if (c.hover) { c.capMat.emissive.setHex(0x2f5f78); c.capMat.emissiveIntensity = 1.0; }
+          else if (c.glow && c.lit) { c.capMat.emissive.setHex(c.ledColor); c.capMat.emissiveIntensity = 1.0; }
+          else { c.capMat.emissive.setHex(0x000000); c.capMat.emissiveIntensity = 0; }
+        }
       }
     },
   };

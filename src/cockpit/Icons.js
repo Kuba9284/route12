@@ -21,6 +21,8 @@ const P = {
   fan: (g) => { g.beginPath(); g.arc(48, 48, 6, 0, 6.3); g.fill(); for (let i = 0; i < 3; i++) { g.save(); g.translate(48, 48); g.rotate(i * 2.094); g.beginPath(); g.ellipse(0, -22, 9, 17, 0, 0, 6.3); g.stroke(); g.restore(); } },
   ac: (g) => { for (let i = 0; i < 3; i++) { g.save(); g.translate(48, 48); g.rotate(i * 1.047); g.beginPath(); g.moveTo(0, -34); g.lineTo(0, 34); g.stroke(); g.restore(); } },
   light: (g) => { g.beginPath(); g.arc(48, 48, 14, 0, 6.3); g.stroke(); for (let i = 0; i < 8; i++) { g.save(); g.translate(48, 48); g.rotate(i * Math.PI / 4); g.beginPath(); g.moveTo(0, -22); g.lineTo(0, -34); g.stroke(); g.restore(); } },
+  ap: (g) => { g.beginPath(); g.arc(48, 46, 30, 0, 6.3); g.stroke(); g.beginPath(); g.arc(48, 46, 8, 0, 6.3); g.stroke(); g.beginPath(); g.moveTo(18, 46); g.lineTo(40, 46); g.moveTo(56, 46); g.lineTo(78, 46); g.moveTo(48, 54); g.lineTo(48, 76); g.stroke(); },
+  apmode: (g) => { g.beginPath(); g.arc(48, 62, 34, Math.PI * 1.1, Math.PI * 1.9); g.stroke(); g.beginPath(); g.moveTo(48, 62); g.lineTo(68, 34); g.stroke(); g.beginPath(); g.arc(48, 62, 5, 0, 6.3); g.fill(); },
   plus: (g) => text(g, '+', 70), minus: (g) => text(g, '–', 70), blank: () => {},
   sun: (g) => P.light(g), mic: (g) => { g.strokeRect(36, 12, 24, 40); g.beginPath(); g.arc(48, 52, 22, 0, Math.PI); g.moveTo(48, 74); g.lineTo(48, 88); g.stroke(); },
   vent: (g) => { for (const y of [28, 48, 68]) { g.beginPath(); g.moveTo(14, y); g.lineTo(82, y); g.stroke(); } },
@@ -33,11 +35,11 @@ function text(g, t, size, x = 48, y = 52) { g.font = `700 ${size}px "DejaVu Sans
 const cache = new Map();
 export function iconTexture(name) {
   if (cache.has(name)) return cache.get(name);
-  const c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
+  const c = document.createElement('canvas'); c.width = c.height = S * 2; // 2x supersampled
+  const g = c.getContext('2d'); g.scale(2, 2); g.fillStyle = '#000'; g.fillRect(0, 0, S, S);
   g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 7; g.lineCap = g.lineJoin = 'round';
   (P[name] ?? P.blank)(g);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16;
   cache.set(name, t); return t;
 }
 export const ICON_NAMES = Object.keys(P);

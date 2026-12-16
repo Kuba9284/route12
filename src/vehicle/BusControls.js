@@ -23,6 +23,9 @@ export class BusControls {
     this.doorTarget = { front: 0, rear: 0 };
     this.doorPos = { front: 0, rear: 0 };
     this.doorLockout = 0;
+    this.passengerRequests = false; // the drive scene switches this on: simulated passengers press the door button at stops
+    this.doorRequest = { front: false, rear: false };
+    this._reqT = 6; this._doorBlinkT = 0;
     this.starting = false; // auto-start sequence active
     this._startT = 0;
     this._blink = 0;
@@ -79,8 +82,33 @@ export class BusControls {
     if (speed > 1.0 && this.doorTarget[which] === 0) { this.say('Doors locked while moving'); this.emit('door_denied'); return false; }
     if (this.pt.air.supply < 3.0) { this.say('Not enough air pressure for doors'); this.emit('door_denied'); return false; }
     this.doorTarget[which] = this.doorTarget[which] ? 0 : 1;
+    this.doorRequest[which] = false;
     this.emit(this.doorTarget[which] ? 'door_open' : 'door_close');
     return true;
+  }
+  /**
+   * State of a door button's lamp: 'off', 'on' (door open, steady red), or 'blink' (door opening/closing, or a passenger has asked
+   * for it to be opened). Use doorLedOn() for the actual on/off at this instant (blinks at 2.5 Hz).
+   */
+  doorLamp(which) {
+    const moving = Math.abs(this.doorTarget[which] - this.doorPos[which]) > 0.005;
+    if (moving) return 'blink';
+    if (this.doorTarget[which] > 0) return 'on';
+    return this.doorRequest[which] ? 'blink' : 'off';
+  }
+  doorLedOn(which) { const st = this.doorLamp(which); return st === 'on' || (st === 'blink' && (this._doorBlinkT * 2.5) % 1 < 0.5); }
+
+  /** Passengers: when the bus is stopped with its doors shut, someone eventually presses a door-open button. */
+  _passengers(dt) {
+    const stopped = Math.abs(this.veh.speed) < 0.4;
+    if (!stopped) { this._reqT = Math.max(this._reqT, 5); this.doorRequest.front = this.doorRequest.rear = false; return; }
+    if (this.doorRequest.front || this.doorRequest.rear || this.anyDoorOpen) return;
+    this._reqT -= dt;
+    if (this._reqT <= 0) {
+      const k = Math.random() < 0.6 ? 'rear' : 'front';
+      this.doorRequest[k] = true; this._reqT = 14 + Math.random() * 16;
+      this.say('A passenger wants to get off'); this.emit('door_request');
+    }
   }
   get anyDoorOpen() { return this.doorPos.front > 0.02 || this.doorPos.rear > 0.02; }
 
@@ -104,6 +132,8 @@ export class BusControls {
       this.doorPos[k] += clamp(d, -dt / 1.2, dt / 1.4);
     }
     this.veh.doorInterlock = this.anyDoorOpen;
+    this._doorBlinkT += dt;
+    if (this.passengerRequests) this._passengers(dt);
 
     // Indicators
     const blinking = this.hazard || this.indicator !== 'off';

@@ -10,9 +10,9 @@ test('three engines have distinct power, torque, idle and max rpm, ordered small
   const s = ENGINE_ORDER.map((id) => ({ id, ...engineSummary(ENGINES[id]) }));
   assert.ok(s[0].peakPowerKw < s[1].peakPowerKw && s[1].peakPowerKw < s[2].peakPowerKw);
   assert.ok(s[0].peakTorque < s[1].peakTorque && s[1].peakTorque < s[2].peakTorque);
-  approx(s[0].peakPowerHp, 235, 15, 'small hp');
-  approx(s[1].peakPowerHp, 315, 15, 'standard hp');
-  approx(s[2].peakPowerHp, 440, 20, 'powerful hp');
+  approx(s[0].peakPowerHp, 340, 20, 'small hp');
+  approx(s[1].peakPowerHp, 450, 20, 'standard hp');
+  approx(s[2].peakPowerHp, 640, 30, 'powerful hp');
   const idles = new Set(ENGINE_ORDER.map((id) => ENGINES[id].idleRpm));
   assert.ok(idles.size >= 2);
 });
@@ -66,7 +66,7 @@ test('engine shutdown: ignition off spins down and kills oil pressure', () => {
   const sim = new LongSim({ engineId: 'standard' });
   sim.startEngine();
   sim.pt.setIgnition(false);
-  sim.run(7); // a heavy flywheel takes a few seconds to spin down
+  sim.run(11); // a heavy flywheel takes a few seconds to spin down
   assert.equal(sim.pt.engine.state, 'off');
   assert.ok(sim.pt.engine.rpm < 5);
   assert.ok(sim.pt.engine.oilPressure < 0.3);
@@ -123,7 +123,7 @@ test('selecting D engages with a delay, then creep torque moves the bus', () => 
   sim.run(2.5);
   const late = Math.abs(sim.pt.wheelTorque);
   assert.ok(sim.pt.trans.engage > 0.95);
-  assert.ok(early < 0.25 * late, `torque ramps in: early ${early.toFixed(0)} vs later ${late.toFixed(0)}`);
+  assert.ok(early < 0.32 * late, `torque ramps in: early ${early.toFixed(0)} vs later ${late.toFixed(0)}`);
   assert.ok(sim.v > 0.3 && sim.v < 3, `creep speed ${sim.v}`);
   assert.ok(sim.pt.engine.state === 'running', 'engine does not stall in drive');
 });

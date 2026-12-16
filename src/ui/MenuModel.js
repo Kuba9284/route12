@@ -46,7 +46,7 @@ export function engineCurve(id, steps = 40) {
 export const CONTROLS_LIST = [
   ['Drive', [['W', 'Accelerate'], ['S', 'Brake / reverse pedal'], ['A / D', 'Steer left / right'], ['Space', 'Parking brake'], ['F', 'Engine start / stop'], ['G / R / N / P', 'Select Drive / Reverse / Neutral / Park'], ['Arrow Up / Down', 'Shift up / down (manual)'], ['H', 'Horn']]],
   ['Lights & signals', [['L', 'Lights (off / position / low)'], ['B', 'High beam'], ['Q / Z', 'Left / right indicator'], ['X', 'Hazard lights'], ['I', 'Wipers']]],
-  ['Bus', [['O / K', 'Front / rear door'], ['Backspace', 'Reposition the bus'], ['Y', 'Cycle weather'], ['Mouse', 'Click cockpit switches']]],
+  ['Bus', [['O / K', 'Front / rear door'], ['Backspace', 'Reposition the bus'], ['Y', 'Cycle weather'], ['U', 'Autopilot on/off (drives to the map destination)'], ['V', 'Autopilot mode: Grandma / Relaxed / Normal / Sport / Max Verstappen'], ['Mouse', 'Click cockpit switches']]],
   ['Camera & map', [['C', 'Cycle camera'], ['1 – 6', 'Look presets (cockpit)'], ['M', 'Full map'], ['J', 'Minimap on / off'], ['F2 / F3', 'Telemetry / debug overlay']]],
 ];
 

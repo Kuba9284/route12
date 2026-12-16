@@ -59,7 +59,7 @@ export class TouchControls {
     const fs = el('button', 'tc-btn small', 'FULL'); fs.type = 'button'; fs.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggleFullscreen(); }); tr.appendChild(fs);
     r.appendChild(tr);
     this.morePanel = el('div', 'tc-more'); this.morePanel.hidden = true;
-    for (const [label, name] of [['LIGHTS', 'lights'], ['HIGH', 'highBeam'], ['HAZARD', 'hazard'], ['WIPERS', 'wipers'], ['DOOR 1', 'doorFront'], ['DOOR 2', 'doorRear'], ['RESET', 'recover'], ['WEATHER', 'KeyY']]) this._btn(this.morePanel, label, name, 'small', { raw: name === 'KeyY' });
+    for (const [label, name] of [['LIGHTS', 'lights'], ['HIGH', 'highBeam'], ['HAZARD', 'hazard'], ['WIPERS', 'wipers'], ['DOOR 1', 'doorFront'], ['DOOR 2', 'doorRear'], ['RESET', 'recover'], ['WEATHER', 'KeyY'], ['AUTO', 'KeyU'], ['A-MODE', 'KeyV']]) this._btn(this.morePanel, label, name, 'small', { raw: name.startsWith('Key') && name.length === 4 });
     r.appendChild(this.morePanel);
     // centre quick row
     const mid = el('div', 'tc-mid');
@@ -112,6 +112,7 @@ export class TouchControls {
     const on = (name, v) => this.buttons.get(name)?.classList.toggle('on', !!v);
     on('engine', st.engineOn); on('parking', st.parking); on('hazard', st.hazard); on('indLeft', st.indLeft); on('indRight', st.indRight);
     on('lights', st.lights); on('highBeam', st.high); on('wipers', st.wipers); on('doorFront', st.doorFront); on('doorRear', st.doorRear);
+    on('KeyU', st.autopilot);
     for (const g of ['P', 'R', 'N', 'D']) on(`gear${g}`, st.selector === g);
   }
 

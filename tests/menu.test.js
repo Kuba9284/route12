@@ -7,7 +7,7 @@ test('every engine has a consistent card', () => {
   for (const id of ENGINE_ORDER) {
     const c = engineCard(id);
     assert.equal(c.name, ENGINES[id].name);
-    assert.ok(c.peakKw > 100 && c.peakKw < 400, `${id} power ${c.peakKw}`);
+    assert.ok(c.peakKw > 150 && c.peakKw < 600, `${id} power ${c.peakKw}`);
     assert.ok(Math.abs(c.peakHp / c.peakKw - 1.341) < 0.02);
     assert.ok(c.peakTorque > 500);
     assert.ok(c.blurb.length > 10);

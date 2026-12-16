@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Environment } from '../world/Environment.js';
-import { buildTestTown } from '../world/TestTown.js';
+import { buildTestTown, TOWN } from '../world/TestTown.js';
+import { Autopilot, AP_MODES } from '../vehicle/Autopilot.js';
 import { createBusModel } from '../bus/BusModel.js';
 import { createCockpit } from '../bus/Cockpit.js';
 import { Powertrain } from '../vehicle/Powertrain.js';
@@ -40,9 +41,12 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
   const vehicle = new Vehicle({ physics, powertrain: pt, surfaceAt: town.surfaceAt, position: { x: town.spawn.x, y: 0.05, z: town.spawn.z }, heading: town.spawn.heading });
   const cockpit = createCockpit(model.materials, { redlineRpm: pt.spec.maxRpm });
   model.body.add(cockpit.group);
+  cockpit.group.traverse((o) => o.layers.set(1)); // cockpit = layer 1, drawn at full resolution by the renderer's split pass
+  cockpit.cabLight.layers.mask = 3;
   const shadowStats = tuneShadowCasters(model.root);
   const detailLOD = new DetailLOD(cockpit.group);
   const controls = new BusControls({ powertrain: pt, vehicle, model });
+  controls.passengerRequests = true;
   let odo = 0;
   const driver = new DriverInput(game.input);
   const cam = new CameraRig(renderer.camera, renderer.canvas);
@@ -51,6 +55,15 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
   const events = [];
   const uiRoot = document.getElementById('ui-root');
   const map = new MapView(uiRoot, town.mapData);
+  // Autopilot: drives to the map waypoint (see src/vehicle/Autopilot.js)
+  const autopilot = new Autopilot({ vehicle, pt, controls, town: TOWN, getWaypoint: () => map.waypoint, say: (t) => controls.say(t) });
+  const toggleAutopilot = () => {
+    if (autopilot.active) { autopilot.disengage('Autopilot off'); return; }
+    const r = autopilot.engage();
+    controls.say(r.ok ? `Autopilot on: ${autopilot.mode.label} (hands and feet free; any pedal or steering takes over)` : r.reason);
+  };
+  const cycleApMode = () => { const m = autopilot.cycleMode(); controls.say(`Autopilot mode: ${m.label}`); };
+  const apText = () => (autopilot.active ? `${autopilot.mode.id === 'max' ? 'MAX' : autopilot.mode.label.toUpperCase()} ${Math.max(0, Math.round(autopilot.info.remaining))} m` : null);
 
   const pos = new THREE.Vector3(), quat = new THREE.Quaternion();
   const refuel = () => { pt.engine.fuel = pt.engine.tank; };
@@ -91,12 +104,14 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
   B('hazard', { get: () => controls.hazard, led: () => controls.hazard, press: () => controls.toggleHazard(), tooltip: () => `Hazard lights: ${onOff(controls.hazard)}` });
   B('indL', { get: () => controls.indicator === 'left', led: () => controls.indicator === 'left', press: () => controls.setIndicator('left'), tooltip: () => `Left indicator: ${onOff(controls.indicator === 'left')}` });
   B('indR', { get: () => controls.indicator === 'right', led: () => controls.indicator === 'right', press: () => controls.setIndicator('right'), tooltip: () => `Right indicator: ${onOff(controls.indicator === 'right')}` });
-  B('doorF', { get: () => controls.doorTarget.front > 0, led: () => controls.doorTarget.front > 0, press: () => controls.toggleDoor('front'), tooltip: () => `Front door ${controls.doorTarget.front ? 'open' : 'closed'} (click to toggle)` });
-  B('doorR', { get: () => controls.doorTarget.rear > 0, led: () => controls.doorTarget.rear > 0, press: () => controls.toggleDoor('rear'), tooltip: () => `Rear door ${controls.doorTarget.rear ? 'open' : 'closed'} (click to toggle)` });
+  B('doorF', { get: () => controls.doorTarget.front > 0, led: () => controls.doorLedOn('front'), press: () => controls.toggleDoor('front'), tooltip: () => `Front door ${controls.doorTarget.front ? 'open' : 'closed'} (click to toggle)` });
+  B('doorR', { get: () => controls.doorTarget.rear > 0, led: () => controls.doorLedOn('rear'), press: () => controls.toggleDoor('rear'), tooltip: () => `Rear door ${controls.doorTarget.rear ? 'open' : 'closed'} (click to toggle)` });
   B('shUp', { get: () => false, press: () => { if (pt.trans.mode === 'manual') pt.trans.shiftUp(); else controls.say('Manual transmission mode only'); }, tooltip: () => 'Upshift (manual mode)' });
   B('shDn', { get: () => false, press: () => { if (pt.trans.mode === 'manual') pt.trans.shiftDown(); else controls.say('Manual transmission mode only'); }, tooltip: () => 'Downshift (manual mode)' });
   for (const sel of ['P', 'R', 'N', 'D']) B(`gear${sel}`, { get: () => pt.trans.selector === sel, led: () => pt.trans.selector === sel, press: () => tryGear(sel), tooltip: () => `Selector ${sel}${pt.trans.selector === sel ? ' (selected)' : ''}` });
   B('sun', { get: () => cabLightOn, led: () => cabLightOn, press: () => { cabLightOn = !cabLightOn; controls.say(`Cab light ${onOff(cabLightOn)}`); }, tooltip: () => `Cab light: ${onOff(cabLightOn)}` });
+  B('ap', { get: () => autopilot.active, led: () => autopilot.active, press: toggleAutopilot, tooltip: () => `Autopilot: ${onOff(autopilot.active)} (U) - drives to the map waypoint` });
+  B('apMode', { get: () => autopilot.active, led: () => autopilot.active, press: cycleApMode, tooltip: () => `Autopilot mode: ${autopilot.mode.label} (V)` });
   B('park', { get: () => controls.parking, press: () => controls.toggleParking(), tooltip: () => `Parking brake: ${controls.parking ? 'applied (lever up)' : 'released'} (click to toggle)` });
   const hornCtl = { hits: [cockpit.hornPad], hover: false, pressed: false, def: { label: 'Horn', press: () => { uiHorn = true; }, release: () => { uiHorn = false; }, tooltip: () => 'Horn (hold)' } };
   cockpit.hornPad.userData.control = hornCtl;
@@ -134,7 +149,16 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
       odo += Math.abs(vehicle.speed) * dt / 1000;
       driver.update(dt);
       controls.update(dt);
-      vehicle.setInput({ throttle: driver.throttle, brake: driver.brake, steer: driver.steer });
+      let drive = { throttle: driver.throttle, brake: driver.brake, steer: driver.steer };
+      if (autopilot.active) {
+        // any deliberate driver input takes over at once
+        if (driver.brake > 0.15 || driver.throttle > 0.15 || Math.abs(driver.steer) > 0.25 || controls.anyDoorOpen) autopilot.disengage('Autopilot off: driver took over');
+        else drive = autopilot.update(dt);
+      }
+      if (autopilot.state === 'arrived') { // stopped at the destination: hold the bus, then hand back
+        if (autopilot.events.length) { autopilot.events.length = 0; controls.parking = true; }
+      }
+      vehicle.setInput(drive);
       vehicle.update(dt);
     },
     postStep() { vehicle.capture(); },
@@ -166,6 +190,8 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
       if (driver.pressed('map')) map.toggleFull();
       if (inp.wasPressed('Escape') && map.fullOpen) map.toggleFull(false);
       if (inp.wasPressed('KeyY')) { const id = weather.cycle(); lastWeatherSetting = id; game.settings.set('gameplay.weather', id); controls.say(`Weather: ${weather.label}`); }
+      if (inp.wasPressed('KeyU')) toggleAutopilot();
+      if (inp.wasPressed('KeyV')) cycleApMode();
       if (inp.wasPressed('KeyJ')) controls.say(`Minimap ${map.toggleMini() ? 'on' : 'off'}`);
       for (const [code, name] of [['Digit1', 'forward'], ['Digit2', 'cluster'], ['Digit3', 'panel'], ['Digit4', 'nav'], ['Digit5', 'wheel'], ['Digit6', 'side']]) if (inp.wasPressed(code)) cam.lookPreset(name);
 
@@ -179,25 +205,29 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
         vis.steer.position.y = TUNING.mountHeight - w.L;
         vis.steer.rotation.y = w.steer;
       }
-      const braking = driver.brake > 0.05 || pt.air.parkingApplied && false;
+      const braking = (autopilot.active ? autopilot.out.brake : driver.brake) > 0.05 || pt.air.parkingApplied && false;
+      renderer.setDashQuality(cam.mode === 'cockpit');
+      model.lights.day = env.lighting.day; // lamps and beams are driven harder in daylight so they stay visible
       controls.applyToModel({ brakeLit: braking, reversing: pt.trans.selector === 'R' && pt.engine.ignition });
       const ls = controls.model.lights.state;
       clock.tick(dt); weather.update(dt, clock.hours); skyT += dt; if (skyT > 0.1) { skyT = 0; applyTime(); }
       detailLOD.update(renderer.camera.position, cam.mode === 'cockpit');
       if (touch) {
         const ls0 = controls.model.lights.state;
-        touch.update(dt, { engineOn: pt.engine.ignition, parking: pt.air.parkingApplied, hazard: controls.hazard, indLeft: ls0.indL && controls._blinkOn, indRight: ls0.indR && controls._blinkOn, lights: ls0.position || ls0.low, high: ls0.high, wipers: controls.wiperMode > 0, doorFront: controls.doorTarget.front > 0, doorRear: controls.doorTarget.rear > 0, selector: pt.trans.selector });
+        touch.update(dt, { engineOn: pt.engine.ignition, parking: pt.air.parkingApplied, hazard: controls.hazard, indLeft: ls0.indL && controls._blinkOn, indRight: ls0.indR && controls._blinkOn, lights: ls0.position || ls0.low, high: ls0.high, wipers: controls.wiperMode > 0, doorFront: controls.doorTarget.front > 0, doorRear: controls.doorTarget.rear > 0, selector: pt.trans.selector, autopilot: autopilot.active });
       }
       if (busAudio) {
         const p0 = vehicle.body.translation();
         busAudio.update(dt, { snap: pt.snapshot(), pt, controls, vehicle, weather, camInterior: cam.mode === 'cockpit', surface: town.surfaceAt(p0.x, p0.z), dayLight: env.lighting.day, paused: false });
         if (game.audio.locked && !state.audioHint && state.time > 1.5) { state.audioHint = true; controls.say('Click or press a key to enable sound'); }
       }
-      cockpit.cabLight.intensity = cabLightOn && pt.engine.ignition ? 4.5 : 0;
+      // the cab light runs from the battery (works with the ignition off) and is boosted in daylight so it is plainly visible
+      cockpit.cabLight.intensity = cabLightOn ? 4.5 * (1 + 1.4 * env.lighting.day) : 0;
+      cockpit.cabLampMat.emissiveIntensity = cabLightOn ? 3.2 : 0;
       cockpit.update(dt, pt.snapshot(), {
-        kmh: vehicle.state.kmh, high: ls.high, blinkOn: controls._blinkOn, indLeft: ls.indL, indRight: ls.indR, doorsOpen: controls.anyDoorOpen, doorFront: controls.doorTarget.front > 0, doorRear: controls.doorTarget.rear > 0,
+        kmh: vehicle.state.kmh, high: ls.high, blinkOn: controls._blinkOn, indLeft: ls.indL, indRight: ls.indR, doorsOpen: controls.anyDoorOpen, doorFront: controls.doorLedOn('front'), doorRear: controls.doorLedOn('rear'),
         absActive: vehicle.state.absActive, clock: clock.format(), odo,
-        steeringWheel: vehicle.steeringWheel, throttle: driver.throttle, brake: driver.brake, night: ls.position || ls.low || env.lighting.day < 0.35,
+        steeringWheel: vehicle.steeringWheel, throttle: autopilot.active ? autopilot.out.throttle : driver.throttle, brake: autopilot.active ? autopilot.out.brake : driver.brake, autoText: apText(), night: ls.position || ls.low || env.lighting.day < 0.35,
       });
       model.root.updateMatrixWorld(true);
 
@@ -222,5 +252,5 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
     },
   });
 
-  return { busAudio, shadowStats, detailLOD, env, town, model, cockpit, interaction, pause, clock, weather, precip, fx, map, pt, vehicle, controls, driver, cam, refuel, tryGear, CAMERA_MODES };
+  return { autopilot, busAudio, shadowStats, detailLOD, env, town, model, cockpit, interaction, pause, clock, weather, precip, fx, map, pt, vehicle, controls, driver, cam, refuel, tryGear, CAMERA_MODES };
 }

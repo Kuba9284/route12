@@ -89,7 +89,7 @@ test('steering: full lock at walking speed gives a believable bus turning circle
   const yawRate = yawAcc / (rig.t - t0);
   const radius = Math.abs(rig.veh.speed / yawRate);
   console.log(`  full-lock circle: speed ${kmh(rig.veh.speed).toFixed(1)} km/h, radius ${radius.toFixed(1)} m (centre-line)`);
-  assert.ok(radius > 8 && radius < 16, `radius ${radius}`);
+  assert.ok(radius > 5 && radius < 12, `radius ${radius}`); // tight: ~55 deg on the inner wheel
   assert.ok(yawRate < 0, `steer +1 is a RIGHT turn: yaw rate about +Y must be negative, got ${yawRate}`);
 });
 

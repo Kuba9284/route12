@@ -26,12 +26,12 @@ export function createBusMaterials() {
     poleYellow: std(0xe0b400, 0.4, 0.3),
     plateWhite: std(0xf2f2f0, 0.5, 0.0),
     // Emissive light lenses; intensity is driven by BusLights.
-    lensHead: new THREE.MeshStandardMaterial({ color: 0xdfe6ea, emissive: 0xfff4d6, emissiveIntensity: 0, roughness: 0.15, metalness: 0.2 }),
-    lensDrl: new THREE.MeshStandardMaterial({ color: 0xdfe6ea, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.2 }),
+    lensHead: new THREE.MeshStandardMaterial({ color: 0x3a4044, emissive: 0xfff4d6, emissiveIntensity: 0, roughness: 0.15, metalness: 0.2 }),
+    lensDrl: new THREE.MeshStandardMaterial({ color: 0x3a4044, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.2 }),
     lensIndicator: new THREE.MeshStandardMaterial({ color: 0x6a4a10, emissive: 0xffa000, emissiveIntensity: 0, roughness: 0.3 }),
     lensBrake: new THREE.MeshStandardMaterial({ color: 0x4a0a0a, emissive: 0xff1a1a, emissiveIntensity: 0, roughness: 0.3 }),
     lensTail: new THREE.MeshStandardMaterial({ color: 0x4a0a0a, emissive: 0xff2a2a, emissiveIntensity: 0, roughness: 0.3 }),
-    lensReverse: new THREE.MeshStandardMaterial({ color: 0xdfe6ea, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.2 }),
+    lensReverse: new THREE.MeshStandardMaterial({ color: 0x3a4044, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.2 }),
     interiorLight: new THREE.MeshStandardMaterial({ color: 0xe8ecee, emissive: 0xfff2d0, emissiveIntensity: 0, roughness: 0.5 }),
     destSign: new THREE.MeshStandardMaterial({ color: 0x120c02, emissive: 0xffa31a, emissiveIntensity: 0.0, roughness: 0.5 }),
   };

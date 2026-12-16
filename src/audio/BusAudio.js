@@ -188,7 +188,7 @@ export class BusAudio {
           else if (ev.startsWith('shift_rejected')) a.buzz('interior');
       }
     }
-    for (const ev of controls.drainEvents()) { if (ev === 'door_denied') a.buzz('interior'); }
+    for (const ev of controls.drainEvents()) { if (ev === 'door_denied') a.buzz('interior'); if (ev === 'door_request') { a.beep('interior', 1180, 0.22, 0.16); a.beep('interior', 880, 0.3, 0.16); } }
   }
 
   /** Edge detection on controls that expose state rather than events (indicators, wipers, doors, thunder). */

@@ -58,9 +58,9 @@ test('touch settings exist with safe defaults', () => {
 });
 
 test('a drag of more than half a turn keeps turning the wheel instead of wrapping back to straight', () => {
-  // finger circles the wheel centre in 10 degree steps for 1.2 turns
+  // finger circles the wheel centre in 10 degree steps for 2.8 turns
   let deg = 0, a = 0, prevDeg = 0;
-  for (let i = 1; i <= 66; i++) { const na = (i * 10 * Math.PI) / 180; deg = wheelStep(deg, a, Math.atan2(Math.sin(na), Math.cos(na))); a = Math.atan2(Math.sin(na), Math.cos(na)); assert.ok(deg >= prevDeg, `step ${i}: ${deg} < ${prevDeg}`); prevDeg = deg; }
-  assert.ok(deg > 580, `after 660 degrees of finger travel the wheel shows ${deg}`);
+  for (let i = 1; i <= 100; i++) { const na = (i * 10 * Math.PI) / 180; deg = wheelStep(deg, a, Math.atan2(Math.sin(na), Math.cos(na))); a = Math.atan2(Math.sin(na), Math.cos(na)); assert.ok(deg >= prevDeg, `step ${i}: ${deg} < ${prevDeg}`); prevDeg = deg; }
+  assert.ok(deg > 880, `after 1000 degrees of finger travel the wheel shows ${deg}`);
   assert.ok(steerFromDegrees(deg) > 0.9);
 });

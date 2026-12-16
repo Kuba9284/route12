@@ -54,7 +54,7 @@ export const TUNING = Object.freeze({
   antiRoll: { front: 60000, rear: 90000 }, // N/m of compression difference
   maxSteer: 0.80, // rad (centre-line) at the road wheels at walking pace: ~55 deg on the inner wheel through the Ackermann geometry, like a real city bus
   steerSpeedScale: 9.0, // m/s where steering authority halves-ish
-  steeringWheelLock: 11.0, // steering-wheel rotation (rad, 630 deg) at full lock: 3.5 turns lock to lock, ratio ~14:1
+  steeringWheelLock: 15.708, // steering-wheel rotation (rad, 900 deg) each way at full lock: 5 turns lock to lock, like a real city bus (720-900 deg)
   steerRate: 2.0, // input smoothing, 1/s
   steerReturn: 3.0,
   brakeTorqueFront: 13000,

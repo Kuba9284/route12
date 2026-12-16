@@ -1,7 +1,7 @@
 /** Pure maths for the on-screen controls. */
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-/** Steering-wheel lock in degrees each way (1.75 turns each way: 3.5 turns lock to lock like a real bus). */
-export const MAX_WHEEL_DEG = 630;
+/** Steering-wheel lock in degrees each way (2.5 turns each way: 5 turns lock to lock). */
+export const MAX_WHEEL_DEG = 900;
 
 /** Smallest signed difference between two angles in radians. */
 export function angleDelta(a, b) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d; }

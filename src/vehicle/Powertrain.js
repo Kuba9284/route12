@@ -18,7 +18,7 @@ export class Powertrain {
     this.trans = new Transmission(this.spec, { mode: transmissionMode });
     this.air = new AirSystem({ startPressure: startAir });
     this.wheelTorque = 0; // Nm at the driven axle (both wheels combined), + = forward
-    this.turbineRpm = 0;
+    this.turbineRpm = 0; this._v0 = 0; this.accel = 0;
     this.events = [];
   }
 
@@ -36,8 +36,10 @@ export class Powertrain {
     const ratio = this.trans.ratioTotal;
     const wt = wheelOmega * ratio; // turbine / input-shaft speed, rad/s (positive when driving the engine's way)
     this.turbineRpm = Math.abs(wt) * RAD2RPM * (ratio === 0 ? 0 : 1);
+    // Longitudinal acceleration (low-passed) tells the gearbox about climbs / load
+    this.accel += (clamp((speed - this._v0) / Math.max(dt, 1e-4), -12, 12) - this.accel) * Math.min(1, dt / 0.35); this._v0 = speed;
     // Shift schedule runs on the forward-equivalent turbine rpm
-    this.trans.update(dt, { throttle, speed, turbineRpm: this.turbineRpm, engineRpm: this.engine.rpm });
+    this.trans.update(dt, { throttle, brake, speed: Math.abs(speed), accel: this.accel, turbineRpm: this.turbineRpm, engineRpm: this.engine.rpm });
 
     const { pump, turbine } = this.trans.coupling(this.engine.omega, wt, dt);
     this.engine.update(dt, { throttle, loadTorque: pump, vehicleSpeed: Math.abs(speed), ambient: io.ambient });

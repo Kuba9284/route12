@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Environment } from '../world/Environment.js';
-import { buildTestTown, TOWN } from '../world/TestTown.js';
+import { buildRegion } from '../world/Region.js';
 import { Autopilot, AP_MODES } from '../vehicle/Autopilot.js';
 import { createBusModel } from '../bus/BusModel.js';
 import { createCockpit } from '../bus/Cockpit.js';
@@ -31,14 +31,13 @@ import { WHEEL_IDS } from '../bus/BusSpec.js';
 export function buildDriveScene(game, { engineId = 'standard', transmission = 'automatic', camera = 'chase', hud = true, startAir = 4.5, startHour = 8, weather: weatherId = 'clear' } = {}) {
   const { renderer, physics } = game;
   const env = new Environment(renderer);
-  const town = buildTestTown(renderer.scene, physics);
-  renderer.scene.add(town.group);
+  const town = buildRegion(renderer.scene, physics);
 
   const model = createBusModel();
   renderer.scene.add(model.root);
 
   const pt = new Powertrain({ engineId, transmissionMode: transmission, ambient: 12, startAir });
-  const vehicle = new Vehicle({ physics, powertrain: pt, surfaceAt: town.surfaceAt, position: { x: town.spawn.x, y: 0.05, z: town.spawn.z }, heading: town.spawn.heading });
+  const vehicle = new Vehicle({ physics, powertrain: pt, surfaceAt: town.surfaceAt, position: { x: town.spawn.x, y: town.spawn.y, z: town.spawn.z }, heading: town.spawn.heading });
   const cockpit = createCockpit(model.materials, { redlineRpm: pt.spec.maxRpm });
   model.body.add(cockpit.group);
   cockpit.group.traverse((o) => o.layers.set(1)); // cockpit = layer 1, drawn at full resolution by the renderer's split pass
@@ -54,9 +53,9 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
   const hudUi = hud ? new DriveHud(document.getElementById('ui-root')) : null;
   const events = [];
   const uiRoot = document.getElementById('ui-root');
-  const map = new MapView(uiRoot, town.mapData);
+  const map = new MapView(uiRoot, town.mapData, { getRoute: () => (autopilot?.active && autopilot.path ? autopilot.path.routeXZ : null) });
   // Autopilot: drives to the map waypoint (see src/vehicle/Autopilot.js)
-  const autopilot = new Autopilot({ vehicle, pt, controls, town: TOWN, getWaypoint: () => map.waypoint, say: (t) => controls.say(t) });
+  const autopilot = new Autopilot({ vehicle, pt, controls, town: town.net, getWaypoint: () => map.waypoint, say: (t) => controls.say(t) });
   const toggleAutopilot = () => {
     if (autopilot.active) { autopilot.disengage('Autopilot off'); return; }
     const r = autopilot.engage();
@@ -184,7 +183,7 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
       if (driver.pressed('doorFront')) controls.toggleDoor('front');
       if (driver.pressed('doorRear')) controls.toggleDoor('rear');
       if (driver.pressed('camera')) { controls.say(`Camera: ${cam.cycle()}`); }
-      if (driver.pressed('recover')) { vehicle.recover(town.spawn.x, town.spawn.z, town.spawn.heading); controls.say('Bus repositioned'); }
+      if (driver.pressed('recover')) { vehicle.recover(town.spawn.x, town.spawn.z, town.spawn.heading, town.spawn.y); controls.say('Bus repositioned'); }
       if (inp.wasPressed('F2')) hudUi?.toggle();
       controls.horn = driver.held('horn') || uiHorn;
       if (driver.pressed('map')) map.toggleFull();
@@ -248,6 +247,7 @@ export function buildDriveScene(game, { engineId = 'standard', transmission = 'a
       if (navT > 0.2) { navT = 0; map.drawNav(cockpit.nav.g, cockpit.nav.w, cockpit.nav.h); cockpit.nav.tex.needsUpdate = true; }
       cockpit.nav.mat.emissiveIntensity = pt.engine.ignition ? 1.0 : 0;
       env.follow(pos);
+      town.state.drawDistance = fogFor(game.settings.get('graphics.drawDistance'), weather.fog).far; town.update(pos.x, pos.z, 1);
       hudUi?.render({ pt: pt.snapshot(), veh: vehicle, input: driver, camera: cam, message: controls.message, messageT: controls.messageT });
     },
   });

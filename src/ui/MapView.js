@@ -1,11 +1,11 @@
-import { drawMap, screenToWorld, bearingAndDistance, relativeBearing, compassDeg } from './MapRenderer.js';
+import { drawMap, advanceBase, screenToWorld, bearingAndDistance, relativeBearing, compassDeg } from './MapRenderer.js';
 
 const css = (el, o) => Object.assign(el.style, o);
 
 /** Minimap (top-right), full-screen map (M) and the drawing for the in-cab navigation screen. */
 export class MapView {
-  constructor(root, data) {
-    this.data = data; this.waypoint = null; this.state = { x: 0, z: 0, heading: 0, kmh: 0 };
+  constructor(root, data, opts = {}) {
+    this.getRoute = opts.getRoute ?? (() => null); this.data = data; this.waypoint = null; this.state = { x: 0, z: 0, heading: 0, kmh: 0 };
     this._t = 0;
     // --- minimap
     this.mini = document.createElement('canvas'); this.mini.width = 230; this.mini.height = 230;
@@ -29,7 +29,7 @@ export class MapView {
     this.closeBtn.addEventListener('click', () => this.toggleFull(false));
     this.clearBtn.addEventListener('click', () => this.setWaypoint(null));
     this.full.append(this.fullCanvas, this.fullInfo, this.clearBtn, this.closeBtn); root.append(this.full);
-    this.fullOpen = false; this.fv = { cx: 0, cz: 0, scale: 0.75, rot: 0, w: 100, h: 100 }; this._drag = null; this._moved = 0;
+    this.fullOpen = false; this.fv = { cx: 0, cz: 0, scale: 0.22, rot: 0, w: 100, h: 100 }; this._drag = null; this._moved = 0;
     const c = this.fullCanvas;
     c.style.touchAction = 'none';
     this._ptrs = new Map(); this._pinch = 0;
@@ -42,7 +42,7 @@ export class MapView {
       this._mouse = this._local(e);
       if (!this._ptrs.has(e.pointerId)) return;
       this._ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (this._ptrs.size >= 2) { const d = dist(); if (this._pinch > 0 && d > 0) this.fv.scale = Math.min(4, Math.max(0.2, this.fv.scale * (d / this._pinch))); this._pinch = d; return; } // pinch to zoom
+      if (this._ptrs.size >= 2) { const d = dist(); if (this._pinch > 0 && d > 0) this.fv.scale = Math.min(5, Math.max(0.05, this.fv.scale * (d / this._pinch))); this._pinch = d; return; } // pinch to zoom
       if (!this._drag) return;
       const dx = e.clientX - this._drag.x, dy = e.clientY - this._drag.y; this._moved += Math.abs(dx) + Math.abs(dy);
       this._drag = { x: e.clientX, y: e.clientY };
@@ -57,7 +57,7 @@ export class MapView {
     };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     c.addEventListener('contextmenu', (e) => { e.preventDefault(); this.setWaypoint(null); });
-    c.addEventListener('wheel', (e) => { e.preventDefault(); this.fv.scale = Math.min(4, Math.max(0.2, this.fv.scale * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
+    c.addEventListener('wheel', (e) => { e.preventDefault(); this.fv.scale = Math.min(5, Math.max(0.05, this.fv.scale * Math.exp(-e.deltaY * 0.0012))); }, { passive: false });
   }
 
   _local(e) { const r = this.fullCanvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * (this.fullCanvas.width / r.width), y: (e.clientY - r.top) * (this.fullCanvas.height / r.height) }; }
@@ -81,18 +81,20 @@ export class MapView {
 
   update(dt, state) {
     this.state = state; this._t += dt;
+    if (!this.data._base?.done) advanceBase(this.data, 3); // paint the land-use raster in the background, a few ms per frame
     if (this._t < 0.1) return; this._t = 0;
+    const route = this.getRoute();
     if (this.miniVisible) {
       const g = this.mini.getContext('2d');
-      drawMap(g, { cx: state.x, cz: state.z, scale: 0.9, rot: state.heading, w: 230, h: 230 }, this.data, { ...state, waypoint: this.waypoint });
+      drawMap(g, { cx: state.x, cz: state.z, scale: Math.max(0.28, 0.9 - state.kmh * 0.0055), rot: state.heading, w: 230, h: 230 }, this.data, { ...state, waypoint: this.waypoint, route });
       g.fillStyle = '#cfe3ea'; g.font = '700 12px system-ui,sans-serif'; g.fillText(`${Math.round(compassDeg(state.heading))}°`, 8, 16);
     }
     if (this.fullOpen) {
       if (this.fullCanvas.width < 50) this._resize();
-      const v = this._viewFor(); drawMap(this.fullCanvas.getContext('2d'), v, this.data, { ...state, waypoint: this.waypoint, labels: true, scaleBar: true });
+      const v = this._viewFor(); drawMap(this.fullCanvas.getContext('2d'), v, this.data, { ...state, waypoint: this.waypoint, route, labels: true, scaleBar: true, compass: true });
       const wi = this.waypointInfo();
       const m = this._mouse ? screenToWorld(v, this._mouse.x, this._mouse.y) : null;
-      this.fullInfo.innerHTML = `MAP — drag: pan · wheel / pinch: zoom · tap: set destination · M / Esc / ✕: close<br>` +
+      this.fullInfo.innerHTML = `MAP — drag: pan · wheel / pinch: zoom (whole 4.8 km map) · tap: set destination · M / Esc / ✕: close<br>` +
         `Bus E ${(-state.x).toFixed(0)} · N ${state.z.toFixed(0)} m · heading ${Math.round(compassDeg(state.heading))}° · ${Math.round(state.kmh)} km/h` +
         (wi ? `<br>Destination ${wi.dist < 1000 ? `${Math.round(wi.dist)} m` : `${(wi.dist / 1000).toFixed(2)} km`} (${wi.rel >= 0 ? 'right' : 'left'} ${Math.abs(Math.round(wi.rel * 57.3))}°)` : '<br>No destination set') +
         (m ? `<br>Cursor E ${(-m.x).toFixed(0)} · N ${m.z.toFixed(0)}` : '');
@@ -103,7 +105,7 @@ export class MapView {
   drawNav(g, w, h) {
     const st = this.state, hdr = 44;
     g.save(); g.beginPath(); g.rect(0, hdr, w, h - hdr); g.clip(); g.translate(0, hdr);
-    drawMap(g, { cx: st.x, cz: st.z, scale: 0.7, rot: st.heading, w, h: h - hdr }, this.data, { ...st, waypoint: this.waypoint });
+    drawMap(g, { cx: st.x, cz: st.z, scale: Math.max(0.3, 0.75 - st.kmh * 0.004), rot: st.heading, w, h: h - hdr }, this.data, { ...st, waypoint: this.waypoint, route: this.getRoute() });
     g.restore();
     g.fillStyle = '#0b1317'; g.fillRect(0, 0, w, hdr);
     g.fillStyle = '#cfe3ea'; g.font = '700 26px "DejaVu Sans", Arial, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';

@@ -89,7 +89,8 @@ left and right switch blocks, D/N/R/P keys, hazard button, two round door button
 * **Mouse**: in the cockpit camera hover any switch (tooltip) and click it. Click and hold the START key, click the wheel hub for the horn.
   Switches without simulation behind them say "(not connected in this version)" in their tooltip.
 * **Look presets**: `1` forward, `2` cluster, `3` right-hand switches, `4` navigation tablet, `5` steering wheel, `6` left console.
-* **Map**: `M` full map (drag = pan, wheel = zoom, click = set destination, right-click = clear, `Esc`/`M` = close), `J` minimap on/off.
+* **World**: a 4.8 × 4.8 km region – a 7×7 city grid with ring-road roundabouts, suburbs, four villages, a river with bridges, a lake, forests and fields, rural roads, the DK 12 link and the A12 dual-carriageway highway with a diamond interchange over/under-pass. Tiles stream in around the bus (draw distance setting applies). Speed limits are posted on signs; the autopilot follows them.
+* **Map**: `M` full map (whole region: land use, hill shading, road types, names, route line) (drag = pan, wheel = zoom, click = set destination, right-click = clear, `Esc`/`M` = close), `J` minimap on/off.
 * **Autopilot**: set a destination on the map, start the engine, close the doors, then press `U` (or the AP button on the dash / AUTO in the phone MORE panel). `V` cycles the mode: Grandma, Relaxed, Normal, Sport, Max Verstappen. It plans a lane route over the road grid, computes the fastest speed profile inside the mode's limits (lateral and longitudinal acceleration, engine, brakes), steers with feed-forward plus feedback and stops with the bus centre on the destination. Touching the pedals or the wheel takes over at once.
 
 ## Settings and pause menu (milestone 40%)

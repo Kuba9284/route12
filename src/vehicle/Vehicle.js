@@ -92,9 +92,9 @@ export class Vehicle {
   }
 
   /** Respawn upright at a position/heading (arcade-friendly recovery). */
-  recover(x, z, heading) {
+  recover(x, z, heading, groundY = 0) {
     const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), heading);
-    this.body.setTranslation({ x, y: BUS.cgHeight + 0.15, z }, true);
+    this.body.setTranslation({ x, y: groundY + BUS.cgHeight + 0.15, z }, true);
     this.body.setRotation(q, true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     this.body.setAngvel({ x: 0, y: 0, z: 0 }, true);

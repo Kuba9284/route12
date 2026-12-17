@@ -1,6 +1,6 @@
 /**
- * Autopilot: plans a route over the town's road grid to the map waypoint, turns it into a smooth lane path (straights joined by
- * curvature-continuous corners), computes the fastest speed profile that stays inside the chosen mode's comfort / grip limits
+ * Autopilot: plans a route over the region's road graph (roads, roundabouts, ramps) to the map waypoint, turns it into a smooth lane path
+ * (lane lines joined by Hermite connectors at junctions), keeps to the posted limits, computes the fastest speed profile that stays inside the chosen mode's comfort / grip limits
  * (a friction ellipse in the style of a lap-time optimiser) and then drives it with feed-forward + feedback steering, throttle and
  * brake, stopping with the bus centre on the destination.
  *
@@ -16,36 +16,21 @@ const wrap = (a) => { a %= TAU; if (a > Math.PI) a -= TAU; if (a < -Math.PI) a +
 const smooth = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
 
 export const AP_MODES = {
-  grandma: { id: 'grandma', label: 'Grandma', vmax: 30 / 3.6, aLat: 0.7, aAcc: 0.55, aBrk: 0.75, rCorner: 12, omega: 0.55, slew: 0.45 },
-  relaxed: { id: 'relaxed', label: 'Relaxed', vmax: 45 / 3.6, aLat: 1.2, aAcc: 0.9, aBrk: 1.2, rCorner: 11, omega: 0.7, slew: 0.8 },
-  normal: { id: 'normal', label: 'Normal', vmax: 55 / 3.6, aLat: 2.0, aAcc: 1.3, aBrk: 2.0, rCorner: 10, omega: 0.9, slew: 1.4 },
-  sport: { id: 'sport', label: 'Sport', vmax: 75 / 3.6, aLat: 3.2, aAcc: 1.9, aBrk: 3.2, rCorner: 13, omega: 1.1, slew: 2.4 },
-  max: { id: 'max', label: 'Max Verstappen', vmax: 100 / 3.6, aLat: 5.0, aAcc: 99, aBrk: 6.0, rCorner: 24, omega: 1.4, slew: 6 },
+  // vmax = hard cap, f = fraction of the posted limit that is driven, aLat / aAcc / aBrk = comfort limits (m/s^2)
+  grandma: { id: 'grandma', label: 'Grandma', vmax: 60 / 3.6, f: 0.6, aLat: 0.7, aAcc: 0.55, aBrk: 0.75, rCorner: 12, omega: 0.55, slew: 0.45 },
+  relaxed: { id: 'relaxed', label: 'Relaxed', vmax: 80 / 3.6, f: 0.82, aLat: 1.2, aAcc: 0.9, aBrk: 1.2, rCorner: 11, omega: 0.7, slew: 0.8 },
+  normal: { id: 'normal', label: 'Normal', vmax: 100 / 3.6, f: 0.95, aLat: 2.0, aAcc: 1.3, aBrk: 2.0, rCorner: 10, omega: 0.9, slew: 1.4 },
+  sport: { id: 'sport', label: 'Sport', vmax: 100 / 3.6, f: 1.0, aLat: 3.2, aAcc: 1.9, aBrk: 3.2, rCorner: 13, omega: 1.1, slew: 2.4 },
+  max: { id: 'max', label: 'Max Verstappen', vmax: 100 / 3.6, f: 99, ignoreLimits: true, aLat: 5.0, aAcc: 99, aBrk: 6.0, rCorner: 24, omega: 1.4, slew: 6 },
 };
 export const AP_ORDER = ['grandma', 'relaxed', 'normal', 'sport', 'max'];
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Road grid
+// Route planning on the road graph
 // ---------------------------------------------------------------------------------------------------------------------
-export const DIRS = [{ x: 0, z: 1 }, { x: 1, z: 0 }, { x: 0, z: -1 }, { x: -1, z: 0 }]; // index + 1 = turn left, + 3 = turn right
-const rightOf = (d) => ({ x: -d.z, z: d.x });
-const dirOfHeading = (psi) => (((Math.round(psi / (Math.PI / 2)) % 4) + 4) % 4);
-const LANE = 2.4; // path offset, m right of the road centre line (inside the 3 m lane centre: keeps right turns wide enough for the steering lock)
+const rightOf = (dx, dz) => [-dz, dx];
 const REAR = BUS.axles.rear.z; // rear axle relative to the body centre (negative)
-
-// Corner blend: heading follows a smoothstep over the corner, so curvature rises and falls smoothly and peaks at 1/r.
-const BLEND = (() => {
-  const N = 400; let a = 0;
-  for (let i = 0; i < N; i++) { const u = (i + 0.5) / N; a += Math.cos((Math.PI / 2) * smooth(u)) / N; }
-  return { Ls: 1.5 * (Math.PI / 2), T: a * 1.5 * (Math.PI / 2) }; // per metre of minimum radius: length and tangent length
-})();
-export const cornerTangent = (r) => BLEND.T * r;
-
-function onRoad(x, z, lines, half) {
-  let ax = 1e9, az = 1e9;
-  for (const l of lines) { ax = Math.min(ax, Math.abs(x - l)); az = Math.min(az, Math.abs(z - l)); }
-  return ax <= half || az <= half;
-}
+export const rightLane = (e) => e.spec.lane;
 
 class Path {
   constructor(X, Z, ds, dest) {
@@ -81,218 +66,215 @@ class Path {
 }
 export { Path };
 
-/**
- * Plan a path from the bus (rear-axle position + heading) to a destination point.
- * @param {{x:number,z:number,heading:number,speed?:number}} start rear-axle reference of the bus
- * @param {{x:number,z:number}} dest where the BUS CENTRE should stop
- * @param {{lines:number[], roadWidth:number}} town
- * @param {object} mode one of AP_MODES
- */
-export function planRoute(start, dest, town, mode) {
-  const L = town.lines, half = town.roadWidth / 2 - 1.2; // usable half road width for the rear-axle path (the rear axle track is the innermost one in a turn)
-  const NL = L.length;
-  const k0 = dirOfHeading(start.heading), dir0 = DIRS[k0], sg0 = dir0.x + dir0.z; // +1 / -1 along the road axis
-  const alongZ = k0 % 2 === 0; // travelling along a N-S road (x = const)
-  // --- which road are we on
-  let roadIdx = 0, bd = Infinity;
-  for (let i = 0; i < NL; i++) { const d = Math.abs((alongZ ? start.x : start.z) - L[i]); if (d < bd) { bd = d; roadIdx = i; } }
-  if (bd > 18) return { ok: false, reason: 'The bus is not on a road' };
-  const c0 = alongZ ? start.z : start.x; // position along the road
-  let m = -1;
-  if (sg0 > 0) { for (let i = 0; i < NL; i++) if (L[i] > c0 + 0.5) { m = i; break; } } else { for (let i = NL - 1; i >= 0; i--) if (L[i] < c0 - 0.5) { m = i; break; } }
-  if (m < 0) return { ok: false, reason: 'No road ahead' };
-  // node index pairs: (ix, iz) with x = L[ix], z = L[iz]
-  const nodeIdx = (road, along) => (alongZ ? [road, along] : [along, road]);
-  const step = (ix, iz, k) => { const d = DIRS[k]; return d.x ? [ix + d.x, iz] : [ix, iz + d.z]; };
-  const inGrid = (ix, iz) => ix >= 0 && ix < NL && iz >= 0 && iz < NL;
-
-  const rMinOk = 8; // tightest corner radius we will plan at all
-  const needLead = 6 + cornerTangent(rMinOk);
-  let [nix, niz] = nodeIdx(roadIdx, m);
-  let distFirst = Math.abs(L[m] - c0);
-  let skipped = false;
-  if (distFirst < needLead) { // too close to turn at the next junction: go straight through it
-    const [sx, sz] = step(nix, niz, k0); if (!inGrid(sx, sz)) return { ok: false, reason: 'No room to turn ahead' };
-    distFirst += Math.abs(L[alongZ ? sz : sx] - L[alongZ ? niz : nix]); nix = sx; niz = sz; skipped = true;
-  }
-
-  // --- destination snapped to the road network
-  let best = null;
-  for (let axisZ = 0; axisZ < 2; axisZ++) {
-    for (let i = 0; i < NL; i++) {
-      const perp = Math.abs((axisZ ? dest.x : dest.z) - L[i]);
-      if (!best || perp < best.perp - 1e-6) best = { axisZ: !!axisZ, i, perp };
-    }
-  }
-  const dAlong = clamp(best.axisZ ? dest.z : dest.x, L[0], L[NL - 1]);
-  const destCentre = best.axisZ ? { x: L[best.i], z: dAlong } : { x: dAlong, z: L[best.i] };
-
-  // --- Dijkstra over (node, incoming direction)
-  const cost = new Float64Array(NL * NL * 4).fill(Infinity), prev = new Int32Array(NL * NL * 4).fill(-1);
-  const id = (ix, iz, k) => (ix * NL + iz) * 4 + k;
-  const open = [];
-  cost[id(nix, niz, k0)] = distFirst; open.push(id(nix, niz, k0));
-  const turnCost = [0, 40, 3000, 15]; // straight, left, U-turn, right (by (kOut-kIn) mod 4)
-  while (open.length) {
-    let bi = 0; for (let i = 1; i < open.length; i++) if (cost[open[i]] < cost[open[bi]]) bi = i;
-    const cur = open.splice(bi, 1)[0], k = cur % 4, iz = Math.floor(cur / 4) % NL, ix = Math.floor(cur / 4 / NL);
-    for (let t = 0; t < 4; t++) {
-      const ko = (k + t) % 4, [jx, jz] = step(ix, iz, ko); if (!inGrid(jx, jz)) continue;
-      const len = Math.abs((jx !== ix ? L[jx] - L[ix] : L[jz] - L[iz]));
-      const c = cost[cur] + turnCost[t] + len, nid = id(jx, jz, ko);
-      if (c < cost[nid] - 1e-9) { cost[nid] = c; prev[nid] = cur; if (!open.includes(nid)) open.push(nid); }
-    }
-  }
-  // --- choose the travel direction on the destination road and the entry node
-  let choice = null;
-  const exitMin = cornerTangent(rMinOk) + 12;
-  for (const sgD of [1, -1]) {
-    const kD = best.axisZ ? (sgD > 0 ? 0 : 2) : (sgD > 0 ? 1 : 3);
-    let e = -1;
-    if (sgD > 0) { for (let i = NL - 1; i >= 0; i--) if (L[i] < dAlong - 1e-6) { e = i; break; } } else { for (let i = 0; i < NL; i++) if (L[i] > dAlong + 1e-6) { e = i; break; } }
-    if (e < 0) continue;
-    const exitLen = Math.abs(dAlong - L[e]);
-    const [ex, ez] = best.axisZ ? [best.i, e] : [e, best.i];
-    for (let kin = 0; kin < 4; kin++) {
-      const base = cost[id(ex, ez, kin)]; if (!isFinite(base)) continue;
-      const t = (kD - kin + 4) % 4; let c = base + turnCost[t] + exitLen;
-      if (t !== 0 && exitLen < exitMin) c += 600 - exitLen; // a turn right before the stop is awkward: avoid if there is any alternative
-      if (!choice || c < choice.c) choice = { c, kD, sgD, ex, ez, kin, exitLen, e };
-    }
-    // destination on the bus's own road segment, ahead of it: drive straight there
-    if (!skipped && kD === k0 && (best.axisZ === alongZ) && best.i === roadIdx && sgD === sg0) {
-      const ahead = (dAlong - c0) * sg0;
-      if (ahead > 8 && ahead < distFirst + (skipped ? 0 : 0) - 1e-6 + 1e-6 && ahead <= Math.abs(L[m] - c0) + 1e-6) {
-        const c = ahead; if (!choice || c < choice.c) choice = { c, kD, sgD, direct: true };
-      }
-    }
-  }
-  if (!choice) return { ok: false, reason: 'No route to that destination' };
-
-  // --- list of corners (turns) in order
-  const corners = []; // {ix, iz, kIn, kOut}
-  if (!choice.direct) {
-    const seq = []; let cur = id(choice.ex, choice.ez, choice.kin);
-    while (cur >= 0) { seq.push(cur); cur = prev[cur]; }
-    seq.reverse(); // from the first node (dirIn = k0 at start node) to the entry node
-    for (let q = 0; q < seq.length; q++) {
-      const k = seq[q] % 4, iz = Math.floor(seq[q] / 4) % NL, ix = Math.floor(seq[q] / 4 / NL);
-      const kOut = q + 1 < seq.length ? seq[q + 1] % 4 : choice.kD;
-      if (kOut !== k) corners.push({ ix, iz, kIn: k, kOut });
-    }
-  }
-  const kD = choice.kD, dD = DIRS[kD], rD = rightOf(dD);
-
-  // --- skeleton of lane-line vertices
-  const d0 = dir0, r0 = rightOf(d0);
-  const laneLine0 = alongZ ? L[roadIdx] + LANE * r0.x : L[roadIdx] + LANE * r0.z; // lane coordinate across the road
-  const lanePt = (along) => (alongZ ? { x: laneLine0, z: along } : { x: along, z: laneLine0 });
-  // lead-in distance
-  const lat0 = (alongZ ? start.x : start.z) - laneLine0;
-  const spd = Math.max(0, start.speed ?? 0);
-  let Ld = clamp(10 + 3 * Math.abs(lat0) + 0.8 * spd, 12, 60);
-  const firstCornerDist = corners.length ? Math.abs(L[alongZ ? corners[0].iz : corners[0].ix] - c0) : Infinity;
-  const finalPt = { x: destCentre.x + rD.x * LANE - dD.x * 0, z: destCentre.z + rD.z * LANE }; // lane point abeam of the destination
-  // The rear axle ends REAR metres behind the bus centre (REAR < 0 -> behind), so the path's final point is shifted back along the heading.
-  const lateralFinal = clamp(((dest.x - destCentre.x) * rD.x + (dest.z - destCentre.z) * rD.z), -half, half); // wanted offset right of the centre line
-  const target = { x: destCentre.x + rD.x * lateralFinal + dD.x * REAR, z: destCentre.z + rD.z * lateralFinal + dD.z * REAR };
-  const lanedTarget = { x: destCentre.x + rD.x * LANE + dD.x * REAR, z: destCentre.z + rD.z * LANE + dD.z * REAR };
-
-  const pts = []; // dense, non-uniform points
-  const push = (x, z) => pts.push([x, z]);
-  const line = (a, b, step = 0.25) => { const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / step)); for (let i = 1; i <= n; i++) push(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n); };
-  const first = corners.length ? corners[0] : null;
-  let anchorAlong;
-  if (choice.direct) {
-    const dist = (dAlong - c0) * sg0 + REAR * 0; Ld = clamp(Ld, 6, Math.max(6, dist * 0.55));
-    anchorAlong = c0 + sg0 * Ld;
-  } else {
-    const cap = first ? firstCornerDist - cornerTangent(rMinOk) - 2 : Infinity;
-    Ld = Math.min(Ld, Math.max(6, cap));
-    anchorAlong = c0 + sg0 * Ld;
-  }
-  const L0 = lanePt(anchorAlong);
-  // Hermite lead-in from the bus to L0
-  {
-    const P0 = { x: start.x, z: start.z }, m0 = { x: Math.sin(start.heading) * Ld * 1.1, z: Math.cos(start.heading) * Ld * 1.1 }, m1 = { x: d0.x * Ld * 1.1, z: d0.z * Ld * 1.1 };
-    push(P0.x, P0.z);
-    const n = 160;
-    for (let i = 1; i <= n; i++) {
-      const t = i / n, t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
-      push(h00 * P0.x + h10 * m0.x + h01 * L0.x + h11 * m1.x, h00 * P0.z + h10 * m0.z + h01 * L0.z + h11 * m1.z);
-    }
-  }
-  // corners
-  let cursor = { x: L0.x, z: L0.z }, cursorDir = k0;
-  const radii = [];
-  for (let q = 0; q < corners.length; q++) {
-    const c = corners[q], d1 = DIRS[c.kIn], d2 = DIRS[c.kOut], r1 = rightOf(d1), r2 = rightOf(d2);
-    const C = { x: L[c.ix] + LANE * (r1.x + r2.x), z: L[c.iz] + LANE * (r1.z + r2.z) };
-    const lenIn = Math.hypot(C.x - cursor.x, C.z - cursor.z);
-    const next = q + 1 < corners.length ? (() => { const n = corners[q + 1], a = DIRS[n.kIn], b = DIRS[n.kOut], ra = rightOf(a), rb = rightOf(b); return { x: L[n.ix] + LANE * (ra.x + rb.x), z: L[n.iz] + LANE * (ra.z + rb.z) }; })() : lanedTarget;
-    const lenOut = Math.hypot(next.x - C.x, next.z - C.z);
-    const inLimit = q === 0 ? lenIn - 1 : lenIn * 0.5, outLimit = q === corners.length - 1 ? lenOut - 14 : lenOut * 0.5;
-    let rMax = Math.min(inLimit, outLimit) / BLEND.T;
-    const turn = wrap(Math.atan2(d2.x, d2.z) - Math.atan2(d1.x, d1.z)); // + left
-    const wantR = mode.rCorner * (turn < 0 ? 1 : 1.15);
-    let r = Math.min(wantR, rMax), shape = null;
-    for (let tries = 0; tries < 12 && r >= rMinOk * 0.8; tries++, r *= 0.88) {
-      shape = cornerPoints(C, d1, d2, turn, r);
-      if (shape.every((p) => onRoad(p[0], p[1], L, half + 0.2))) break;
-      shape = null;
-    }
-    if (!shape) { // the tightest feasible one anyway
-      r = Math.max(Math.min(rMax, rMinOk), 6.5); shape = cornerPoints(C, d1, d2, turn, r);
-    }
-    radii.push(r);
-    const T = cornerTangent(r), a = { x: C.x - d1.x * T, z: C.z - d1.z * T };
-    line(cursor, a);
-    for (const p of shape) push(p[0], p[1]);
-    cursor = { x: C.x + d2.x * T, z: C.z + d2.z * T }; cursorDir = c.kOut;
-  }
-  // final straight with the lateral blend into the wanted offset
-  {
-    const a = cursor, b = lanedTarget, len = Math.hypot(b.x - a.x, b.z - a.z), blend = Math.min(40, len * 0.6), off = lateralFinal - LANE;
-    const n = Math.max(2, Math.ceil(len / 0.25));
-    for (let i = 1; i <= n; i++) {
-      const u = i / n, s = len * u, k = off === 0 ? 0 : smooth((s - (len - blend)) / blend);
-      push(a.x + (b.x - a.x) * u + rD.x * off * k, a.z + (b.z - a.z) * u + rD.z * off * k);
-    }
-    // keep rolling a few metres past the end so the stop point has a defined path ahead of it
-    for (let i = 1; i <= 16; i++) push(target.x + dD.x * i * 0.25, target.z + dD.z * i * 0.25);
-  }
-  // --- uniform resampling
-  const ds = 0.5, X = [], Z = [];
-  let acc = 0, px = pts[0][0], pz = pts[0][1]; X.push(px); Z.push(pz);
-  let carry = 0;
-  for (let i = 1; i < pts.length; i++) {
-    let sx = px, sz = pz; const ex = pts[i][0], ez = pts[i][1]; let seg = Math.hypot(ex - sx, ez - sz);
-    while (carry + seg >= ds) {
-      const t = (ds - carry) / seg; sx += (ex - sx) * t; sz += (ez - sz) * t; X.push(sx); Z.push(sz);
-      seg = Math.hypot(ex - sx, ez - sz); carry = 0;
-    }
-    carry += seg; px = ex; pz = ez;
-  }
-  // stop 4 m (the tail we added) before the end: the path's real end is `target`
-  let endIdx = X.length - 1, bestD = Infinity;
-  for (let i = 0; i < X.length; i++) { const d = Math.hypot(X[i] - target.x, Z[i] - target.z); if (d < bestD && i > X.length - 40) { bestD = d; endIdx = i; } }
-  const path = new Path(Float64Array.from(X), Float64Array.from(Z), ds, dest);
-  path.endS = path.project(target.x, target.z, endIdx, 24).s; path.target = target; path.radii = radii; path.corners = corners.length; path.skipped = skipped;
-  path.destCentre = { x: destCentre.x + rD.x * lateralFinal, z: destCentre.z + rD.z * lateralFinal };
-  path.distanceToDest = Math.hypot(dest.x - path.destCentre.x, dest.z - path.destCentre.z);
-  return { ok: true, path };
-}
-
-/** Points of a smooth corner of minimum radius r joining lane lines through C (heading d1 -> d2). */
-function cornerPoints(C, d1, d2, turn, r) {
-  const Ls = BLEND.Ls * r, T = BLEND.T * r, n = Math.max(8, Math.ceil(Ls / 0.2)), psi1 = Math.atan2(d1.x, d1.z);
-  let x = C.x - d1.x * T, z = C.z - d1.z * T; const out = [];
-  const ds = Ls / n;
-  for (let i = 1; i <= n; i++) {
-    const um = (i - 0.5) / n, psi = psi1 + turn * smooth(um);
-    x += Math.sin(psi) * ds; z += Math.cos(psi) * ds; out.push([x, z]);
+const dirPsi = (e, dir, i) => (dir > 0 ? e.PSI[i] : e.PSI[i] + Math.PI);
+/** Lane line (rear-axle track) of directed edge between arc lengths sFrom..sTo (travel order), as points [x,z,limit,psi]. */
+function laneLine(e, dir, sFrom, sTo, offFn, step = 0.5) {
+  const out = [], L = Math.abs(sTo - sFrom), n = Math.max(1, Math.ceil(L / step)), lim = e.limit / 3.6;
+  for (let k = 0; k <= n; k++) {
+    const s = sFrom + ((sTo - sFrom) * k) / n, a = e.at(s), psi = dir > 0 ? a.psi : a.psi + Math.PI, off = offFn ? offFn(k / n, s) : e.spec.lane;
+    const [rx, rz] = rightOf(Math.sin(psi), Math.cos(psi));
+    out.push([a.x + rx * off, a.z + rz * off, lim, psi]);
   }
   return out;
+}
+/** Is (x,z) on paved road (any edge's asphalt or a junction disc) with `margin` of slack? */
+function onPaved(net, x, z, margin) {
+  let ok = false;
+  net.within(x, z, 18, (e, i, d) => { if (!ok && d <= e.spec.width / 2 + margin + 0.6) ok = true; });
+  if (ok) return true;
+  for (const nd of net.nodes) if (Math.abs(nd.x - x) < 20 && Math.abs(nd.z - z) < 20 && nd.edges.length >= 3) { let m = 0; for (const e of nd.edges) m = Math.max(m, e.spec.width / 2); if (Math.hypot(nd.x - x, nd.z - z) <= m + 1.2 + margin) return true; }
+  return false;
+}
+const hermiteConnect = (P0, P1, mag = 1.1) => {
+  const chord = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), m = chord * mag, out = [], n = Math.max(6, Math.ceil(chord / 0.25));
+  const m0 = [Math.sin(P0[3]) * m, Math.cos(P0[3]) * m], m1 = [Math.sin(P1[3]) * m, Math.cos(P1[3]) * m];
+  for (let i = 1; i < n; i++) {
+    const t = i / n, t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+    const x = h00 * P0[0] + h10 * m0[0] + h01 * P1[0] + h11 * m1[0], z = h00 * P0[1] + h10 * m0[1] + h01 * P1[1] + h11 * m1[1];
+    out.push([x, z, Math.min(P0[2], P1[2]), Math.atan2(((6 * t2 - 6 * t) * P0[0] + (3 * t2 - 4 * t + 1) * m0[0] + (6 * t - 6 * t2) * P1[0] + (3 * t2 - 2 * t) * m1[0]), (6 * t2 - 6 * t) * P0[1] + (3 * t2 - 4 * t + 1) * m0[1] + (6 * t - 6 * t2) * P1[1] + (3 * t2 - 2 * t) * m1[1])]);
+  }
+  return out;
+};
+
+/**
+ * Plan a route over the road graph from the bus (rear-axle position + heading) to a destination point.
+ * @param {{x:number,z:number,heading:number,speed?:number}} start
+ * @param {{x:number,z:number}} dest where the BUS CENTRE should stop
+ * @param {import('../world/RoadNet.js').RoadNet} net
+ * @param {object} mode one of AP_MODES
+ */
+export function planRoute(start, dest, net, mode) {
+  const sin = Math.sin(start.heading), cos = Math.cos(start.heading);
+  // --- where are we: best directed edge by lateral error from its right-hand lane and heading
+  let from = null;
+  const seen = new Set();
+  net.within(start.x, start.z, 30, (e) => {
+    if (seen.has(e.id)) return; seen.add(e.id);
+    const pr = net.projectOnEdge(e, start.x, start.z);
+    if (pr.d > e.spec.width / 2 + 4) return;
+    for (const dir of [1, -1]) {
+      if (e.oneway && dir < 0) continue;
+      const psi = dir > 0 ? pr.psi : pr.psi + Math.PI, al = Math.sin(psi) * sin + Math.cos(psi) * cos; if (al < 0.35) continue;
+      const [rx, rz] = rightOf(Math.sin(psi), Math.cos(psi)), q = (start.x - pr.x) * rx + (start.z - pr.z) * rz; // + = right of the centre line in travel direction
+      const score = Math.abs(q - e.spec.lane) + (1 - al) * 12;
+      if (!from || score < from.score) from = { e, dir, s: pr.s, score };
+    }
+  });
+  if (!from) return { ok: false, reason: 'The bus is not on a road' };
+  // --- destination: nearest road sample
+  const dn = net.nearest(dest.x, dest.z, 120);
+  if (!dn) return { ok: false, reason: 'No road near that destination' };
+  const dpr = net.projectOnEdge(dn.edge, dest.x, dest.z, dn.i, 40), dE = dn.edge;
+
+  // --- Dijkstra over directed edges (cost = estimated travel time)
+  const speedOf = (e) => Math.min(e.limit, 100) / 3.6 * 0.72;
+  const nDE = net.edges.length * 2, startCost = new Float64Array(nDE).fill(Infinity), endCost = new Float64Array(nDE).fill(Infinity), prev = new Int32Array(nDE).fill(-1), done = new Uint8Array(nDE);
+  const id0 = from.e.id * 2 + (from.dir < 0 ? 1 : 0), rem0 = from.dir > 0 ? from.e.length - from.s : from.s;
+  startCost[id0] = 0; endCost[id0] = rem0 / speedOf(from.e);
+  const turnCost = (inId, outId) => {
+    const a = net.directed(inId), b = net.directed(outId);
+    const pa = a.dir > 0 ? a.edge.PSI[a.edge.n - 1] : a.edge.PSI[0] + Math.PI, pb = b.dir > 0 ? b.edge.PSI[0] : b.edge.PSI[b.edge.n - 1] + Math.PI;
+    let d = pb - pa; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    if (Math.abs(d) > 2.6) return 90;
+    if (a.edge.type === 'ring' || b.edge.type === 'ring' || a.edge.type === 'ramp' || b.edge.type === 'ramp') return 1;
+    return d > 0.45 ? 7 : d < -0.45 ? 3 : 0;
+  };
+  for (let it = 0; it < nDE; it++) {
+    let c = -1, bc = Infinity; for (let i = 0; i < nDE; i++) if (!done[i] && endCost[i] < bc) { bc = endCost[i]; c = i; }
+    if (c < 0) break; done[c] = 1;
+    for (const o of net.nextEdges(c)) {
+      const { edge: oe } = net.directed(o), t = endCost[c] + turnCost(c, o), tEnd = t + oe.length / speedOf(oe);
+      if (tEnd < endCost[o] - 1e-9) { endCost[o] = tEnd; startCost[o] = t; prev[o] = c; }
+    }
+  }
+  // --- final directed edge: either direction of the destination edge
+  let best = null;
+  for (const dir of [1, -1]) {
+    if (dE.oneway && dir < 0) continue;
+    const id = dE.id * 2 + (dir < 0 ? 1 : 0), along = dir > 0 ? dpr.s : dE.length - dpr.s;
+    let c;
+    const psiC = dir > 0 ? dpr.psi : dpr.psi + Math.PI, [qx, qz] = rightOf(Math.sin(psiC), Math.cos(psiC));
+    const latErr = Math.abs((dest.x - dpr.x) * qx + (dest.z - dpr.z) * qz - dE.spec.lane), sidePen = dE.type === 'highway' ? Math.min(40, Math.max(0, latErr - 2.5) * 20) : 0; // dual carriageway: use the side the destination is on
+    if (id === id0 && (from.dir > 0 ? dpr.s > from.s + 12 : dpr.s < from.s - 12)) c = Math.abs(dpr.s - from.s) / speedOf(dE) + sidePen; // straight ahead on the start edge
+    else if (isFinite(startCost[id]) && id !== id0) c = startCost[id] + along / speedOf(dE) + (along < 25 ? 30 - along : 0) + sidePen;
+    else continue;
+    if (!best || c < best.c) best = { c, id, dir, along, direct: id === id0 && !(prev[id] >= 0 && id !== id0) };
+  }
+  if (!best) return { ok: false, reason: 'No route to that destination' };
+  // sequence of directed edges
+  const seq = []; { let c = best.id; if (best.id === id0) seq.push(id0); else { while (c >= 0) { seq.push(c); if (c === id0) break; c = prev[c]; } seq.reverse(); } }
+  if (seq[0] !== id0) return { ok: false, reason: 'No route to that destination' };
+
+  // --- lane lines per edge segment (travel order), with the first / last edge trimmed to the bus / destination
+  const dEdir = best.dir, [drx, drz] = rightOf(Math.sin(dEdir > 0 ? dpr.psi : dpr.psi + Math.PI), Math.cos(dEdir > 0 ? dpr.psi : dpr.psi + Math.PI));
+  const destRight = (dest.x - dpr.x) * drx + (dest.z - dpr.z) * drz, hwD = dE.spec.width / 2;
+  const laneD = dE.spec.lane, latFinal = dE.type === 'highway' ? laneD : clamp(destRight, Math.min(laneD, hwD - 1.5), hwD - 1.5);
+  const segs = seq.map((id, k) => {
+    const { edge: e, dir } = net.directed(id), first = k === 0, last = k === seq.length - 1;
+    let sa = dir > 0 ? 0 : e.length, sb = dir > 0 ? e.length : 0;
+    if (first) sa = from.s;
+    if (last) sb = dpr.s + (dir > 0 ? 1 : -1) * 0; // handled below (stop point)
+    return { id, e, dir, sa, sb, first, last };
+  });
+  // direct case: the destination is ahead on the first edge
+  if (segs.length === 1) { segs[0].sb = dpr.s; }
+  const sgn = (g) => (g.dir > 0 ? 1 : -1);
+  for (const g of segs) if (g.last) g.sb = dpr.s;
+  // the path ends where the bus CENTRE stops; the rear axle is |REAR| metres behind
+  const stopTravel = (g) => g.sb; // arc length of the destination along the last edge
+  const tailLen = 4;
+
+  // --- assemble the dense path with connectors at junctions
+  const pts = [];
+  const push = (arr) => { for (const p of arr) pts.push(p); };
+  const spd = Math.max(0, start.speed ?? 0), g0 = segs[0], e0 = g0.e;
+  // lead-in distance
+  const lane0 = (() => { const a = e0.at(g0.sa), psi = g0.dir > 0 ? a.psi : a.psi + Math.PI, [rx, rz] = rightOf(Math.sin(psi), Math.cos(psi)); return [a.x + rx * e0.spec.lane, a.z + rz * e0.spec.lane]; })();
+  const lat0 = Math.hypot(start.x - lane0[0], start.z - lane0[1]);
+  let Ld = clamp(10 + 3 * Math.min(lat0, 8) + 0.8 * spd, 12, 60);
+  const dist0 = Math.abs(g0.sb - g0.sa) - (segs.length === 1 ? 0 : 0);
+  const trimEnd = (g, D) => (g.dir > 0 ? g.e.length - D : D); // arc length D before the travel end
+  const connectors = [];
+  // desired corner trims by turning angle
+  const cornerD = (A, B) => {
+    const endA = A.dir > 0 ? A.e.n - 1 : 0, startB = B.dir > 0 ? 0 : B.e.n - 1, pa = dirPsi(A.e, A.dir, endA), pb = dirPsi(B.e, B.dir, startB);
+    let th = pb - pa; while (th > Math.PI) th -= 2 * Math.PI; while (th < -Math.PI) th += 2 * Math.PI;
+    const r = mode.rCorner * (th < 0 ? 1 : 1.15), want = clamp(r * Math.tan(Math.abs(th) / 2) * 1.2 + 3, 8, 45);
+    return { th, want };
+  };
+  // lane points at the end of A and the start of B decide the lateral mismatch
+  let curLead = Ld;
+  const first = segs[0];
+  const firstLen = Math.abs(first.sb - first.sa);
+  curLead = Math.min(curLead, Math.max(6, firstLen * 0.35));
+  // Build each edge's lane line between trims
+  const trims = segs.map(() => ({ a: 0, b: 0 })); // metres trimmed from the start / end of each segment's travel span
+  const conn = [];
+  for (let k = 0; k + 1 < segs.length; k++) {
+    const A = segs[k], B = segs[k + 1], { th, want } = cornerD(A, B);
+    const lenA = Math.abs(A.sb - A.sa), lenB = Math.abs(B.sb - B.sa);
+    let D = Math.min(want, lenA * 0.45 - (A.first ? curLead * 0.5 : 0), lenB * 0.45), ok = false, shape = null;
+    if (D < 3) D = Math.max(2, Math.min(lenA, lenB) * 0.4);
+    for (let tries = 0; tries < 14; tries++) {
+      const sA = A.dir > 0 ? A.sb - D : A.sb + D, sB = B.dir > 0 ? B.sa + D : B.sa - D;
+      const la = laneLine(A.e, A.dir, sA, sA, null)[0], lb = laneLine(B.e, B.dir, sB, sB, null)[0];
+      shape = hermiteConnect(la, lb); shape.unshift(la); shape.push(lb);
+      ok = shape.every((p) => onPaved(net, p[0], p[1], 0.0));
+      if (ok || D <= 4.5) break; D *= 0.88;
+    }
+    trims[k].b = D; trims[k + 1].a = D; conn.push({ shape, th });
+  }
+  // lead-in
+  const firstLaneStart = (() => { const sA = first.dir > 0 ? first.sa + curLead : first.sa - curLead; return laneLine(first.e, first.dir, sA, sA, null)[0]; })();
+  {
+    const P0 = [start.x, start.z, 0, start.heading], P1 = firstLaneStart, chord = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) || 1;
+    pts.push([P0[0], P0[1], first.e.limit / 3.6, start.heading]);
+    push(hermiteConnect(P0, P1, 1.1 * Math.min(1.6, Math.max(0.5, Ld / chord))));
+  }
+  const radii = [];
+  segs.forEach((g, k) => {
+    const lastSeg = k === segs.length - 1;
+    let sa = g.sa, sb = g.sb;
+    if (k === 0) sa = g.dir > 0 ? sa + curLead : sa - curLead;
+    else sa = g.dir > 0 ? sa + trims[k].a : sa - trims[k].a;
+    if (!lastSeg) sb = g.dir > 0 ? sb - trims[k].b : sb + trims[k].b;
+    else sb = g.sb; // the stop point; the tail is added below
+    if ((g.dir > 0 && sb < sa) || (g.dir < 0 && sb > sa)) sb = sa;
+    // last edge: blend laterally to the wanted stop offset over the final stretch
+    const off = lastSeg ? (u, s) => { const total = Math.abs(sb - sa), blend = Math.min(40, total * 0.6), d = Math.abs(s - sa); return g.e.spec.lane + (latFinal - g.e.spec.lane) * smooth((d - (total - blend)) / Math.max(1, blend)); } : null;
+    const ln = laneLine(g.e, g.dir, sa, sb, off);
+    if (k > 0) { // connector from the previous segment (its first/last points are the lane points at the trims)
+      const c = conn[k - 1]; push(c.shape.slice(1, -1));
+    }
+    push(k === 0 ? ln : ln);
+    if (lastSeg) { // roll on a few metres past the stop (clamped to the road end)
+      const room = g.dir > 0 ? g.e.length - sb : sb, t = Math.min(tailLen, Math.max(0, room - 0.2));
+      if (t > 0.3) push(laneLine(g.e, g.dir, sb, g.dir > 0 ? sb + t : sb - t, () => latFinal).slice(1));
+    }
+  });
+  for (const c of conn) { const D = Math.hypot(c.shape[0][0] - c.shape[c.shape.length - 1][0], c.shape[0][1] - c.shape[c.shape.length - 1][1]); radii.push(D); }
+  // --- uniform resampling (keeps the limit of the nearest source point)
+  const ds = 0.5, X = [], Z = [], LIM = [];
+  let px = pts[0][0], pz = pts[0][1], carry = 0; X.push(px); Z.push(pz); LIM.push(pts[0][2]);
+  for (let i = 1; i < pts.length; i++) {
+    let sx = px, sz = pz; const ex = pts[i][0], ez = pts[i][1]; let seg = Math.hypot(ex - sx, ez - sz);
+    while (carry + seg >= ds) { const t = (ds - carry) / seg; sx += (ex - sx) * t; sz += (ez - sz) * t; X.push(sx); Z.push(sz); LIM.push(pts[i][2]); seg = Math.hypot(ex - sx, ez - sz); carry = 0; }
+    carry += seg; px = ex; pz = ez;
+  }
+  // stop point: the destination centre on the last lane line; the rear axle is REAR behind it
+  const lastG = segs[segs.length - 1], aD = lastG.e.at(lastG.sb), psiD = lastG.dir > 0 ? aD.psi : aD.psi + Math.PI, [rdx, rdz] = rightOf(Math.sin(psiD), Math.cos(psiD));
+  const destCentre = { x: aD.x + rdx * latFinal, z: aD.z + rdz * latFinal };
+  const target = { x: destCentre.x + Math.sin(psiD) * REAR, z: destCentre.z + Math.cos(psiD) * REAR };
+  let endIdx = X.length - 1, bestD = Infinity;
+  for (let i = Math.max(0, X.length - 80); i < X.length; i++) { const d = Math.hypot(X[i] - target.x, Z[i] - target.z); if (d < bestD) { bestD = d; endIdx = i; } }
+  const path = new Path(Float64Array.from(X), Float64Array.from(Z), ds, dest);
+  path.vlim = Float64Array.from(LIM);
+  path.endS = path.project(target.x, target.z, endIdx, 24).s; path.target = target; path.radii = radii; path.corners = conn.length;
+  path.destCentre = destCentre; path.distanceToDest = Math.hypot(dest.x - destCentre.x, dest.z - destCentre.z);
+  { const st = 6, r = []; for (let i = 0; i < X.length; i += st) r.push(X[i], Z[i]); r.push(X[X.length - 1], Z[Z.length - 1]); path.routeXZ = r; } // decimated polyline for the map
+  path.route = [...new Set(segs.map((g) => g.e.name))];
+  path.edgeIds = segs.map((g) => g.e.id);
+  return { ok: true, path };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -310,7 +292,7 @@ export function speedProfile(path, mode, v0, cap) {
   const kEnd = 0.55; // exponential tail: the last metres are crawled in so the stop is gentle and exact
   for (let i = 0; i < n; i++) {
     const k = Math.abs(path.kappa[i]);
-    let vl = Math.min(mode.vmax, k > 1e-5 ? Math.sqrt(mode.aLat / k) : Infinity);
+    let vl = Math.min(mode.vmax, mode.ignoreLimits ? Infinity : mode.f * (path.vlim ? path.vlim[i] : Infinity), k > 1e-5 ? Math.sqrt(mode.aLat / k) : Infinity);
     const toEnd = Math.max(0, path.endS - i * ds); vl = Math.min(vl, kEnd * toEnd + 0.0);
     if (i * ds >= path.endS) vl = 0;
     lim[i] = vl;
@@ -339,7 +321,7 @@ export function speedProfile(path, mode, v0, cap) {
 // Controller
 // ---------------------------------------------------------------------------------------------------------------------
 export class Autopilot {
-  /** @param {{vehicle:object, pt:object, controls:object, town:{lines:number[],roadWidth:number}, getWaypoint:()=>({x:number,z:number}|null), say?:(s:string)=>void}} o */
+  /** @param {{vehicle:object, pt:object, controls:object, town:import('../world/RoadNet.js').RoadNet, getWaypoint:()=>({x:number,z:number}|null), say?:(s:string)=>void}} o */
   constructor(o) {
     Object.assign(this, { veh: o.vehicle, pt: o.pt, controls: o.controls, town: o.town, getWaypoint: o.getWaypoint });
     this.say = o.say ?? (() => {});

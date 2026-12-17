@@ -23,6 +23,10 @@ export class Transmission {
     this.lockup = 0;
     this.events = [];
     this.kickdown = false;
+    this.shiftDuration = DRIVELINE.shiftTime; // varies with the kind of shift
+    this.style = 0.3; // adaptive driver style 0 (gentle) .. 1 (sporty): moves the shift points like an adaptive bus gearbox
+    this._thEma = 0.25; this._thPrev = 0; this.holding = false; // holding a gear on a climb / under load
+    this.lastShift = 'none';
     // Converter capacity: pump torque equals ~full engine torque at 2000 rpm stall
     const tRef = this._engineTorqueAt(2000);
     this.K = (0.95 * tRef) / rpm2rad(2000) ** 2;
@@ -86,10 +90,15 @@ export class Transmission {
     this._beginShift(this.gear - 1, null);
   }
 
-  _beginShift(target) {
+  _beginShift(target, kind = 'up') {
     if (target === this.gear || this.shifting) return;
     this.pendingGear = target;
-    this.shiftTimer = DRIVELINE.shiftTime;
+    // Clutch-to-clutch shift times: quick when the driver is asking for power, slow and soft when cruising or coasting, longer for skip shifts.
+    const base = DRIVELINE.shiftTime;
+    const k = { up: 1.0, upEco: 1.12, kick: 0.62, down: 0.85, brake: 0.9, skip: 1.25 }[kind] ?? 1;
+    this.shiftDuration = base * k * (1 + 0.1 * Math.abs(target - this.gear - 1));
+    this.lastShift = kind;
+    this.shiftTimer = this.shiftDuration;
     this.sinceShift = 0;
     this.events.push('gear_change');
   }
@@ -104,38 +113,72 @@ export class Transmission {
     if (this.shifting) {
       const before = this.shiftTimer;
       this.shiftTimer = Math.max(0, this.shiftTimer - dt);
-      if (this.pendingGear !== null && before > DRIVELINE.shiftTime * 0.55 && this.shiftTimer <= DRIVELINE.shiftTime * 0.55) {
+      if (this.pendingGear !== null && before > this.shiftDuration * 0.55 && this.shiftTimer <= this.shiftDuration * 0.55) {
         this.gear = this.pendingGear; this.pendingGear = null;
       }
     }
 
-    if (this.selector === 'D' && this.mode === 'automatic' && !this.shifting && this.engage > 0.9) {
-      const th = clamp(c.throttle, 0, 1);
-      const trb = c.turbineRpm;
-      const up = lerp(0.60, 0.86, th) * sp.maxRpm;
-      const down = lerp(0.28, 0.42, th) * sp.maxRpm;
-      this.kickdown = th > 0.9;
-      if (this.sinceShift > 1.2) {
-        if (trb > up && this.gear < 6) this._beginShift(this.gear + 1);
-        else if (this.gear > 1) {
-          const lowerRpm = trb * (DRIVELINE.gears[this.gear - 2] / DRIVELINE.gears[this.gear - 1]);
-          const kd = this.kickdown && trb < 0.55 * sp.maxRpm && lowerRpm < 0.9 * sp.maxRpm;
-          if (kd || (trb < down && lowerRpm < 0.8 * sp.maxRpm)) this._beginShift(this.gear - 1);
-        }
+    // Driver style: slow average of how hard the throttle is used (adaptive shift pattern)
+    if (this.selector === 'D' && c.speed > 1) this._thEma += (clamp(c.throttle, 0, 1) - this._thEma) * Math.min(1, dt / 25);
+    this.style = clamp(0.15 + 1.5 * this._thEma, 0, 1);
+    if (this.selector === 'D' && this.mode === 'automatic' && !this.shifting && this.engage > 0.9) this._autoShift(c);
+    // Lock-up clutch: engages from 2nd gear above turbine ~1100 rpm; released during shifts / heavy kickdown / low speed
+    const brakingLow = (c.brake ?? 0) > 0.35 && c.turbineRpm < 1400;
+    const wantLock = this.selector === 'D' && this.gear >= 2 && !this.shifting && !brakingLow && c.turbineRpm > (this.kickdown ? 1500 : 1100) && this.engage > 0.95;
+    const holdLock = this.selector === 'D' && this.gear >= 2 && !this.shifting && c.turbineRpm > 850 && !brakingLow && this.lockup > 0.5;
+    this.lockup += clamp(((wantLock || holdLock) ? 1 : 0) - this.lockup, -dt / 0.25, dt / 0.9);
+  }
+
+  /** Rpm the turbine would see in gear g at the current road speed. */
+  _rpmIn(g, c) { return c.turbineRpm * (DRIVELINE.gears[g - 1] / DRIVELINE.gears[this.gear - 1]); }
+
+  /**
+   * Shift logic of an adaptive bus automatic: throttle- and style-dependent shift points with hysteresis, load (hill) holding, multi-gear kickdown,
+   * skip upshifts when cruising, engine-braking downshifts under braking and a gear that suits the speed when coming to a stop.
+   */
+  _autoShift(c) {
+    const sp = this.spec, max = sp.maxRpm, G = this.gear, th = clamp(c.throttle, 0, 1), br = clamp(c.brake ?? 0, 0, 1), trb = c.turbineRpm, acc = c.accel ?? 0, st = this.style;
+    this.kickdown = th > 0.9;
+    const sinceMin = this.kickdown ? 0.5 : br > 0.15 ? 0.7 : 1.3 - 0.4 * st;
+    if (this.sinceShift < sinceMin) return;
+    // shift points (turbine rpm)
+    const loaded = th > 0.55 && acc < 0.22 && c.speed > 1.5; // climbing / heavy: hold the gear
+    this.holding = loaded;
+    const up = lerp(0.50, 0.86, Math.pow(th, 0.8)) * max * (0.92 + 0.16 * st) * (loaded ? 1.1 : 1);
+    const down = lerp(0.26, 0.42, th) * max * (0.94 + 0.12 * st);
+    // --- upshift
+    if (trb > up && G < 6 && br < 0.1) {
+      const r1 = this._rpmIn(G + 1, c), floor = lerp(0.30, 0.40, th) * max;
+      if (r1 > floor * 1.12 && !(loaded && r1 < 0.5 * max)) {
+        const r2 = G < 5 ? this._rpmIn(G + 2, c) : 0;
+        const skip = th < 0.2 && st < 0.7 && trb > up * 1.18 && r2 > floor * 1.25 && acc > -0.3;
+        this._beginShift(skip ? G + 2 : G + 1, skip ? 'skip' : th < 0.35 ? 'upEco' : 'up');
+        return;
       }
     }
-
-    // Lock-up clutch: engages from 2nd gear above turbine ~1100 rpm; released during shifts / heavy kickdown / low speed
-    const wantLock = this.selector === 'D' && this.gear >= 2 && !this.shifting && c.turbineRpm > (this.kickdown ? 1500 : 1100) && this.engage > 0.95;
-    const holdLock = this.selector === 'D' && this.gear >= 2 && !this.shifting && c.turbineRpm > 850 && this.lockup > 0.5;
-    this.lockup += clamp(((wantLock || holdLock) ? 1 : 0) - this.lockup, -dt / 0.25, dt / 0.9);
+    if (G <= 1) return;
+    // --- kickdown: pick the gear that puts the engine near peak power, skipping gears if needed
+    if (this.kickdown && trb < 0.55 * max) {
+      let best = null;
+      for (let g = G - 1; g >= 1; g--) { const r = this._rpmIn(g, c); if (r < 0.9 * max && (!best || Math.abs(r - 0.72 * max) < Math.abs(best.r - 0.72 * max))) best = { g, r }; }
+      if (best) { this._beginShift(best.g, 'kick'); return; }
+    }
+    // --- braking: step down to keep engine braking and be in the right gear for the stop
+    if (br > 0.12 && th < 0.1) {
+      const low = this._rpmIn(G - 1, c), want = lerp(0.40, 0.58, br) * max;
+      if ((trb < want && low < 0.72 * max) || (c.speed < 2.4 && G > 1)) { this._beginShift(c.speed < 2.4 ? 1 : G - 1, 'brake'); return; }
+    }
+    // --- ordinary downshift / coasting
+    const lowerRpm = this._rpmIn(G - 1, c);
+    if (trb < down && lowerRpm < 0.8 * max) this._beginShift(G - 1, th < 0.1 ? 'brake' : 'down');
+    else if (th < 0.05 && trb < 0.34 * max && lowerRpm < 0.7 * max) this._beginShift(G - 1, 'brake');
   }
 
   /** Factor 0..1 applied to torque transfer: clutch-pack engagement x shift dip. */
   get torqueScale() {
     let s = smooth(this.engage);
     if (this.shifting) {
-      const t = 1 - this.shiftTimer / DRIVELINE.shiftTime; // 0..1
+      const t = 1 - this.shiftTimer / this.shiftDuration; // 0..1
       s *= 0.12 + 0.88 * smooth(Math.abs(t - 0.5) * 2);
     }
     return s;
